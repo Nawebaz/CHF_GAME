@@ -1798,21 +1798,21 @@
   "kind": "agent",
   "cloud": true,
   "name": "Claude · Radar GTA VI",
-  "state": "run",
-  "task": "Radar: abriendo fuentes de los temas",
+  "state": "ok",
+  "task": "Radar del 30 nov: el ovni que se lleva a un vecino",
   "project": "gta",
   "brand": "claude",
   "ttl": 3600,
   "expert": "Investigación y fuentes",
-  "src_at": "2026-11-30T07:48:30+01:00",
-  "at": "2026-11-30T07:48:30+01:00",
+  "src_at": "2026-11-30T07:56:45+01:00",
+  "at": "2026-11-30T07:56:45+01:00",
   "say": {
    "to": "Nawe",
-   "text": "Radar hecho: dos guiones con fuente doble (premios y el Bigfoot del juego); ninguno caduca antes del lunes. Parche y truco de dinero, sin fuente suficiente",
-   "at": "2026-11-26T07:49:15+01:00"
+   "text": "Tres guiones listos en la bóveda; el del parche caduca el jueves 3",
+   "at": "2026-11-30T07:56:45+01:00"
   },
   "action": "web",
-  "pct": 50.0
+  "pct": 100.0
  },
  {
   "id": "claude-creditos-faro",
