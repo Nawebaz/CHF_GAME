@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Vigía de Faro para el Mac: mira si Codex (app o terminal) está trabajando y se lo cuenta a Faro en el PC.
+"""Vigía de Faro para el Mac: cuenta a Faro (en el PC) qué agente trabaja en el Mac y en qué, además de su CPU, RAM y gráfica.
+Desde 2026.12.02: mira qué procesos gastan gráfica o CPU, sube por su árbol hasta el agente que los lanzó (Hermes, Codex,
+Claude Code) y lo envía como ficha («Hermes · Mac · genera voz «secreto-loro_es» · gráfica 97 %»). Así la oficina enseña
+quién calienta el Mac y con qué, aunque ese agente no informe por su cuenta.
 Instalar (una vez):  python3 mac-vigia.py --instalar          Quitar:  python3 mac-vigia.py --quitar
 Lee ~/.codex/sessions (si Codex trabaja y en qué) y el uso de CPU, RAM y gráfica del Mac (cada 3 s). Se actualiza solo una vez por hora."""
 import json, os, re, shutil, subprocess, sys, time, urllib.request
@@ -90,7 +93,7 @@ def maquina():
             "gpu": int(g.group(1)) if g else None, "vram_gb": round(int(gm.group(1)) / 2**30, 1) if gm else None, "cpu_temp": t_cpu, "vigia": VIGIA_V, "temp_diag": _TEMP.get("diag"),
             "top": [{"name": n[:28], "cpu": round(c / ncpu, 1)} for c, _, n in top if c > 1]}
 
-VIGIA_V = "2026.11.28c"
+VIGIA_V = "2026.12.02a"
 TEMP_PY = r"""
 import ctypes, ctypes.util, sys
 def lib(n):
@@ -197,11 +200,130 @@ def autoactualizar():
     except SystemExit: raise
     except Exception as e: print("autoactualización:", e, flush=True)
 
+# ───────── quién trabaja en el Mac y en qué ─────────
+SISTEMA = re.compile(r"^(WindowServer|kernel_task|mds|mds_stores|mdworker|mdworker_shared|logd|launchd|backupd|corespotlightd|"
+                     r"photoanalysisd|mediaanalysisd|cloudd|bird|fileproviderd|syncthing|Finder|Dock|coreaudiod|vigia\.py)$", re.I)
+AGENTES = [(re.compile(r"hermes", re.I), "Hermes", "hermes"), (re.compile(r"(^|/)codex\b|codex app-server|Codex\.app", re.I), "Codex", "gpt"),
+           (re.compile(r"(^|/)claude(\s|$)|claude-code|Claude\.app", re.I), "Claude Code", "claude")]
+QUE = [(r"whisper", "transcribe"), (r"tts|qwen3.?tts|xtts|f5.?tts|voz|voice|rubberband", "genera voz"), (r"ollama|llama[-_.]?server|runner|mlx_lm", "modelo local"),
+       (r"lora|kohya|train|entren", "entrena"), (r"comfy", "ComfyUI"), (r"ffmpeg", "procesa vídeo"), (r"render|playwright|chrome.*headless", "renderiza")]
+ARCHIVO = re.compile(r"""(?:^|[\s='"])((?:/|~)[^'"\s]*?([^/'"\s]+?)(?:\.(?:mp4|mov|mkv|m4v|wav|mp3|m4a|flac|png|jpg|jpeg|json|jsonl|md|txt|srt|safetensors|gguf))?)(?=$|[\s'"])""")
+_GPU_PREV = {}
+
+def gpu_por_pid():
+    """Tiempo de gráfica acumulado por proceso (ns), sin sudo: ioreg da «accumulatedGPUTime» en cada cliente de Metal."""
+    io = _run(["ioreg", "-r", "-c", "AGXDeviceUserClient", "-d", "1", "-w", "0"], 6); out = {}
+    for trozo in io.split("+-o ")[1:]:
+        m = re.search(r'"IOUserClientCreator"\s*=\s*"pid (\d+),', trozo)
+        if m: out[int(m.group(1))] = out.get(int(m.group(1)), 0) + sum(int(x) for x in re.findall(r'"accumulatedGPUTime"\s*=\s*(\d+)', trozo))
+    return out
+
+def gpu_pct():
+    t, cur, out = time.time(), gpu_por_pid(), {}
+    for pid, ns in cur.items():
+        prev = _GPU_PREV.get(pid)
+        if prev and t > prev[1]: out[pid] = min(100.0, max(0.0, (ns - prev[0]) / 1e9 / (t - prev[1]) * 100))
+        _GPU_PREV[pid] = (ns, t)
+    for pid in list(_GPU_PREV):
+        if pid not in cur: _GPU_PREV.pop(pid, None)
+    return out
+
+def procesos():
+    P = {}
+    for ln in _run(["ps", "-Ao", "pid=,ppid=,pcpu=,command="], 5).splitlines():
+        p = ln.split(None, 3)
+        if len(p) == 4:
+            try: P[int(p[0])] = {"ppid": int(p[1]), "cpu": float(p[2]), "cmd": p[3]}
+            except ValueError: pass
+    return P
+
+def hermes_sesion(db=os.path.join(HOME, ".hermes", "state.db")):
+    """Título de la sesión de Hermes más reciente (solo lectura)."""
+    if not os.path.exists(db): return ""
+    try:
+        import sqlite3, urllib.parse
+        con = sqlite3.connect("file:%s?mode=ro" % urllib.parse.quote(db), uri=True, timeout=2)
+        try:
+            cols = [r[1] for r in con.execute("PRAGMA table_info(sessions)")]
+            if "title" not in cols: return ""
+            r = con.execute("SELECT title FROM sessions ORDER BY rowid DESC LIMIT 1").fetchone()
+        finally: con.close()
+        return re.sub(r"\s+", " ", (r[0] if r and r[0] else "")).strip()[:60]
+    except Exception: return ""
+
+def describir(pid, P):
+    """(agente, marca, qué hace, archivo) de un proceso, subiendo por sus padres hasta el agente que lo lanzó."""
+    cmd = P[pid]["cmd"]; agente = marca = None; q, cadena = pid, []
+    for _ in range(20):
+        if q not in P: break
+        cadena.append(P[q]["cmd"])
+        hit = next(((a, b) for rx, a, b in AGENTES if rx.search(P[q]["cmd"][:400])), None)
+        if hit: agente, marca = hit; break
+        q = P[q]["ppid"]
+    texto = " ".join(cadena[:3]).lower()
+    que = next((v for k, v in QUE if re.search(k, texto)), None)
+    if not que:
+        m = re.search(r"([\w.-]+\.py)\b", cmd); que = ("ejecuta " + m.group(1)) if m else os.path.basename(cmd.split()[0])[:24]
+    arch = [a for a in ARCHIVO.findall(cmd) if not re.search(r"/(bin|lib|Library|Frameworks|site-packages|\.venv|venv)/", a[0])]
+    archivo = arch[-1][1] if arch else ""
+    return agente, marca, que, archivo
+
+def proyecto_de(texto):
+    t = texto.lower()
+    for k, v in (("pandora", "Escuela de dibujo"), ("anime", "Escuela de dibujo"), ("escuela", "Escuela de dibujo"),
+                 ("gta", "gta"), ("secreto", "gta"), ("chf", "chf"), ("mimo", "plantas")):
+        if k in t: return v
+    return "agentes"
+
+def trabajo_mac(gpu_maquina=None):
+    """Fichas para Faro de lo que trabaja en el Mac: una por agente (o una «Mac · proceso» si nadie lo lanzó)."""
+    P, G = procesos(), gpu_pct(); fichas = {}
+    def peso(pid): return G.get(pid, 0) * 2 + P[pid]["cpu"]
+    cand = [pid for pid in P if not SISTEMA.match(os.path.basename(P[pid]["cmd"].split()[0]) if P[pid]["cmd"] else "x")
+            and pid != os.getpid() and (G.get(pid, 0) >= 10 or P[pid]["cpu"] >= 40)]
+    if not G and (gpu_maquina or 0) >= 60:   # macOS sin datos por proceso: lo que tenga pinta de usar la gráfica
+        cand += [pid for pid in P if re.search(r"whisper|tts|mlx|torch|ollama|llama|comfy", P[pid]["cmd"], re.I) and pid not in cand]
+    for pid in sorted(cand, key=peso, reverse=True)[:4]:
+        agente, marca, que, archivo = describir(pid, P)
+        if re.search(r"ollama", P[pid]["cmd"], re.I) and not agente:   # el servidor de modelos: qué modelos tiene cargados
+            agente, marca, que = "Ollama", "", "modelo local"
+            try: archivo = ", ".join(x["name"] for x in json.loads(urllib.request.urlopen("http://127.0.0.1:11434/api/ps", timeout=2).read()).get("models", []))
+            except Exception: archivo = ""
+        clave = agente or "Mac"
+        if clave in fichas: continue
+        g = G.get(pid); c = P[pid]["cpu"]
+        uso = " · ".join(x for x in (("gráfica %d %%" % g) if g is not None and g >= 1 else (("gráfica del Mac %d %%" % gpu_maquina) if gpu_maquina else ""),
+                                      "CPU %d %%" % c) if x)
+        tarea = que + ((" «%s»" % archivo) if archivo else "") + " · " + uso
+        if agente == "Hermes":
+            ses = hermes_sesion()
+            if ses: tarea += " · sesión «%s»" % ses
+        fichas[clave] = {"id": "mac-trabajo-%s" % re.sub(r"\W+", "-", clave.lower()), "kind": "agent",
+                         "name": ("%s · Mac" % agente) if agente else "Mac · proceso sin agente", "brand": marca or "",
+                         "state": "run", "action": "system", "project": proyecto_de(P[pid]["cmd"] + " " + tarea), "task": tarea[:160], "ttl": 60}
+    return list(fichas.values())
+
+_MAC = {"activas": {}, "t": 0}
+def informar_mac(gpu_maquina):
+    fichas = {f["id"]: f for f in trabajo_mac(gpu_maquina)}
+    for fid, f in fichas.items():
+        prev = _MAC["activas"].get(fid)
+        if not prev or prev["task"] != f["task"] or time.time() - _MAC["t"] > 30: enviar(f)
+    for fid, prev in list(_MAC["activas"].items()):
+        if fid not in fichas: enviar({**prev, "state": "ok", "task": "terminó · " + prev["task"][:100], "ttl": 120}); _MAC["activas"].pop(fid)
+    _MAC["activas"].update(fichas)
+    if fichas: _MAC["t"] = time.time()
+
 def bucle():
-    ultimo, t_codex, t_upd = None, 0, time.time()
+    ultimo, t_codex, t_upd, t_mac = None, 0, time.time(), 0
     while True:
-        try: enviar_maquina(maquina())          # cada 3 s: lo más en vivo posible sin cargar el Mac
+        m = None
+        try: m = maquina(); enviar_maquina(m)          # cada 3 s: lo más en vivo posible sin cargar el Mac
         except Exception as e: print("máquina:", e, flush=True)
+        if time.time() - t_mac > 10:                    # cada 10 s: quién trabaja y en qué
+            t_mac = time.time()
+            try: informar_mac((m or {}).get("gpu"))
+            except Exception as e: print("trabajo del Mac:", e, flush=True)
         if time.time() - t_codex > 20:
             t_codex = time.time()
             try:
