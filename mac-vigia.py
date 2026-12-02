@@ -93,7 +93,7 @@ def maquina():
             "gpu": int(g.group(1)) if g else None, "vram_gb": round(int(gm.group(1)) / 2**30, 1) if gm else None, "cpu_temp": t_cpu, "vigia": VIGIA_V, "temp_diag": _TEMP.get("diag"),
             "top": [{"name": n[:28], "cpu": round(c / ncpu, 1)} for c, _, n in top if c > 1]}
 
-VIGIA_V = "2026.12.02a"
+VIGIA_V = "2026.12.02b"
 TEMP_PY = r"""
 import ctypes, ctypes.util, sys
 def lib(n):
@@ -268,6 +268,20 @@ def describir(pid, P):
     archivo = arch[-1][1] if arch else ""
     return agente, marca, que, archivo
 
+RVC = re.compile(r"applio|\brvc\b|voces-noche|voces-entreno|infer/modules/train|rvc/train", re.I)
+def cwd_de(pid):
+    """Carpeta de trabajo de un proceso (lsof, sin sudo), o ''."""
+    out = _run(["lsof", "-a", "-p", str(pid), "-d", "cwd", "-Fn"], 3)
+    return next((l[1:] for l in out.splitlines() if l.startswith("n")), "")
+
+def es_entreno_voces(pid, P):
+    """¿Es el entreno nocturno de voces (Applio/RVC, launchd com.nawe.voces-noche)? Mira el proceso, sus padres y su carpeta."""
+    q, cadena = pid, []
+    for _ in range(6):
+        if q not in P: break
+        cadena.append(P[q]["cmd"][:400]); q = P[q]["ppid"]
+    return bool(RVC.search(" ".join(cadena)) or RVC.search(cwd_de(pid)))
+
 def proyecto_de(texto):
     t = texto.lower()
     for k, v in (("pandora", "Escuela de dibujo"), ("anime", "Escuela de dibujo"), ("escuela", "Escuela de dibujo"),
@@ -284,6 +298,13 @@ def trabajo_mac(gpu_maquina=None):
     if not G and (gpu_maquina or 0) >= 60:   # macOS sin datos por proceso: lo que tenga pinta de usar la gráfica
         cand += [pid for pid in P if re.search(r"whisper|tts|mlx|torch|ollama|llama|comfy", P[pid]["cmd"], re.I) and pid not in cand]
     for pid in sorted(cand, key=peso, reverse=True)[:4]:
+        if "voces" not in fichas and es_entreno_voces(pid, P):   # entreno nocturno de voces: ficha propia (2-dic)
+            g = G.get(pid); c = P[pid]["cpu"]
+            uso = " · ".join(x for x in (("gráfica %d %%" % g) if g is not None and g >= 1 else (("gráfica del Mac %d %%" % gpu_maquina) if gpu_maquina else ""),
+                                          "CPU %d %%" % c) if x)
+            fichas["voces"] = {"id": "voces-entreno-mac", "kind": "agent", "name": "Entreno de voces · Mac", "brand": "rvc", "engine": "Applio · RVC",
+                               "state": "run", "action": "voice", "project": "Escuela de dibujo", "task": ("Entrena una voz (RVC) · " + uso)[:160], "ttl": 60}
+            continue
         agente, marca, que, archivo = describir(pid, P)
         if re.search(r"ollama", P[pid]["cmd"], re.I) and not agente:   # el servidor de modelos: qué modelos tiene cargados
             agente, marca, que = "Ollama", "", "modelo local"
