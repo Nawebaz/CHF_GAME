@@ -94,7 +94,7 @@ def maquina():
             "top": [{"name": n[:28], "cpu": round(c / ncpu, 1)} for c, _, n in top if c > 1],
             "fans": ventiladores(), "fan_diag": _FAN.get("diag")}
 
-VIGIA_V = "2026.12.03b"
+VIGIA_V = "2026.12.03c"
 TEMP_PY = r"""
 import ctypes, ctypes.util, sys
 def lib(n):
@@ -348,10 +348,14 @@ def proyecto_de(texto):
 ANIM = [(re.compile(rx, re.I), que, lote) for rx, que, lote in (
     (r"(^|[/ ])blender\S*(\s.*)?\s(-b\b|--background)", "renderiza en Blender", True),
     (r"Blender\.app|(^|[/ ])blender(\s|$)", "modela en Blender", False),
+    (r"\.blend\b|\bbpy\b", "renderiza en Blender", True),
     (r"hunyuan3d|triposr|trellis|instantmesh|wonder3d|stable-fast-3d|\bsf3d\b", "modela en 3D", True),
-    (r"taller\.mjs|animacion\.js|claudeanimationbase|p5\.brush|\banime\b|[/_-]ep\d+([/_.-]|$)", "anima en código", True),
+    (r"taller\.mjs|animacion\.js|claudeanimationbase|p5\.brush|\banime\b|cabasheros|taller-dibujo|[/_-]ep\d+([/_.-]|$)", "anima en código", True),
     (r"remotion", "anima con Remotion", True), (r"hyperframes", "anima con HyperFrames", True),
     (r"Krita\.app|OpenToonz|Synfig|Pencil2D|Moho|Cinema 4D|Maya\.app|Houdini|ZBrush|Toon Boom|Live2D|Spine\.app", "dibuja y anima", False))]
+
+RENDER_RX = re.compile(r"render|playwright|chrome.*headless", re.I)
+ANIM_CTX = re.compile(r"cabasheros|corto|anime|taller|animaci|\.blend|\bbpy\b", re.I)
 
 def animador_mac(P, G, gpu_maquina=None):
     """(ficha del Animador o None, pids que son suyos con todo su árbol)."""
@@ -361,6 +365,10 @@ def animador_mac(P, G, gpu_maquina=None):
     for pid, pr in P.items():
         if pid in suyos or pid == os.getpid(): continue
         hit = next(((que, lote) for rx, que, lote in ANIM if rx.search(pr["cmd"][:600])), None)
+        if not hit and pr["cpu"] >= 30 and RENDER_RX.search(pr["cmd"][:300]):   # 2026.12.03c: un render pesado del corto o del taller
+            ctx, q, n = pr["cmd"][:300], pr["ppid"], 0
+            while q in P and n < 8: ctx += " " + P[q]["cmd"][:200]; q = P[q]["ppid"]; n += 1
+            if ANIM_CTX.search(ctx) or ANIM_CTX.search(cwd_de(pid)): hit = ("anima y renderiza", True)
         if not hit: continue
         arbol, pila = set(), [pid]
         while pila:
