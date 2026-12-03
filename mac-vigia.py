@@ -91,9 +91,10 @@ def maquina():
     return {"name": "Mac", "gpu_temp": _TEMP.get("gpu"), "kind": "mac", "cpu": round(cpu, 1), "ncpu": ncpu,
             "ram": round(used / total * 100, 1) if total else None, "ram_gb": round(used / 2**30, 1), "ram_total_gb": round(total / 2**30, 1),
             "gpu": int(g.group(1)) if g else None, "vram_gb": round(int(gm.group(1)) / 2**30, 1) if gm else None, "cpu_temp": t_cpu, "vigia": VIGIA_V, "temp_diag": _TEMP.get("diag"),
-            "top": [{"name": n[:28], "cpu": round(c / ncpu, 1)} for c, _, n in top if c > 1]}
+            "top": [{"name": n[:28], "cpu": round(c / ncpu, 1)} for c, _, n in top if c > 1],
+            "fans": ventiladores(), "fan_diag": _FAN.get("diag")}
 
-VIGIA_V = "2026.12.03"
+VIGIA_V = "2026.12.03b"
 TEMP_PY = r"""
 import ctypes, ctypes.util, sys
 def lib(n):
@@ -136,6 +137,60 @@ for i in range(n):
 sys.stderr.write('cliente=%s servicios=%d eventos=%d con_nombre=%d' % (bool(c), n, ne, sum(1 for x in pares if x[0])))
 import json; print(json.dumps(pares))
 """
+# Ventiladores del Mac (2026.12.03b): rpm reales del SMC (FNum, F0Ac, F0Mn, F0Mx…), sin sudo, en un proceso aparte como la temperatura.
+FAN_PY = r"""
+import ctypes, ctypes.util, struct, sys, json
+IO = ctypes.cdll.LoadLibrary(ctypes.util.find_library('IOKit') or '/System/Library/Frameworks/IOKit.framework/IOKit')
+vp, u32 = ctypes.c_void_p, ctypes.c_uint32
+IO.IOServiceMatching.restype = vp; IO.IOServiceMatching.argtypes = [ctypes.c_char_p]
+IO.IOServiceGetMatchingService.restype = u32; IO.IOServiceGetMatchingService.argtypes = [u32, vp]
+IO.IOServiceOpen.restype = ctypes.c_int; IO.IOServiceOpen.argtypes = [u32, u32, u32, ctypes.POINTER(u32)]
+IO.IOConnectCallStructMethod.restype = ctypes.c_int; IO.IOConnectCallStructMethod.argtypes = [u32, u32, vp, ctypes.c_size_t, vp, ctypes.POINTER(ctypes.c_size_t)]
+IO.IOServiceClose.argtypes = [u32]
+task = u32.in_dll(ctypes.CDLL(None), 'mach_task_self_')
+svc = IO.IOServiceGetMatchingService(0, IO.IOServiceMatching(b'AppleSMC')); conn = u32()
+r = IO.IOServiceOpen(svc, task, 0, ctypes.byref(conn))
+if r != 0: sys.stderr.write('smc_open=%d svc=%d' % (r, svc)); print('{}'); sys.exit(0)
+def call(b):
+    ib = ctypes.create_string_buffer(bytes(b), 80); ob = ctypes.create_string_buffer(80); n = ctypes.c_size_t(80)
+    k = IO.IOConnectCallStructMethod(conn.value, 2, ib, 80, ob, ctypes.byref(n))
+    return k, ob.raw
+def leer(clave):
+    b = bytearray(80); struct.pack_into('<I', b, 0, int.from_bytes(clave.encode(), 'big')); b[42] = 9
+    k, o = call(b)
+    if k or o[40]: return None
+    size = struct.unpack_from('<I', o, 28)[0]; tipo = struct.pack('>I', struct.unpack_from('<I', o, 32)[0]).decode('latin-1')
+    b = bytearray(80); struct.pack_into('<I', b, 0, int.from_bytes(clave.encode(), 'big')); struct.pack_into('<I', b, 28, size); b[42] = 5
+    k, o = call(b)
+    if k or o[40]: return None
+    d = o[48:48 + size]
+    if tipo == 'flt ' and size >= 4: return struct.unpack('<f', d[:4])[0]
+    if tipo == 'fpe2' and size >= 2: return ((d[0] << 8) | d[1]) / 4.0
+    if tipo.startswith('ui') or tipo.startswith('si'): return int.from_bytes(d, 'big' if tipo != 'ui8 ' else 'little')
+    return None
+n = leer('FNum'); fans = []
+for i in range(int(n or 0)):
+    ac, mn, mx = leer('F%dAc' % i), leer('F%dMn' % i), leer('F%dMx' % i)
+    if ac is not None: fans.append({'rpm': int(round(ac)), 'min': int(round(mn or 0)), 'max': int(round(mx or 0))})
+IO.IOServiceClose(conn.value)
+sys.stderr.write('smc FNum=%s leidos=%d' % (n, len(fans)))
+print(json.dumps(fans))
+"""
+_FAN = {"fallos": 0, "v": None, "t": 0.0, "diag": None}
+def ventiladores():
+    """[{name, rpm, min, max}] de los ventiladores del Mac (el SMC), o None; tras tres fallos seguidos deja de intentarlo."""
+    if _FAN["fallos"] >= 3: return None
+    if time.time() - _FAN["t"] < 9: return _FAN["v"]
+    _FAN["t"] = time.time()
+    try:
+        r = subprocess.run([sys.executable, "-c", FAN_PY], capture_output=True, text=True, timeout=5)
+        _FAN["diag"] = ("rc=%s " % r.returncode + (r.stderr.strip().splitlines() or [""])[-1])[:160]
+        f = json.loads(r.stdout.strip() or "[]")
+        _FAN["v"] = [{"name": "Ventilador %d" % (i + 1), **x} for i, x in enumerate(f)] if isinstance(f, list) and f else None
+        _FAN["fallos"] = 0 if _FAN["v"] else _FAN["fallos"] + 1
+    except Exception as e: _FAN["fallos"] += 1; _FAN["v"] = None; _FAN["diag"] = repr(e)[:160]
+    return _FAN["v"]
+
 _TEMP = {"fallos": 0, "v": None, "gpu": None, "t": 0.0, "diag": None}
 SENS_CPU = ("pACC MTR", "eACC MTR", "PMU tdie", "SOC MTR")
 SENS_GPU = ("GPU MTR",)
