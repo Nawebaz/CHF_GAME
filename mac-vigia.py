@@ -93,7 +93,7 @@ def maquina():
             "gpu": int(g.group(1)) if g else None, "vram_gb": round(int(gm.group(1)) / 2**30, 1) if gm else None, "cpu_temp": t_cpu, "vigia": VIGIA_V, "temp_diag": _TEMP.get("diag"),
             "top": [{"name": n[:28], "cpu": round(c / ncpu, 1)} for c, _, n in top if c > 1]}
 
-VIGIA_V = "2026.12.02b"
+VIGIA_V = "2026.12.03"
 TEMP_PY = r"""
 import ctypes, ctypes.util, sys
 def lib(n):
@@ -289,12 +289,55 @@ def proyecto_de(texto):
         if k in t: return v
     return "agentes"
 
+# El Animador (2026.12.03, Faro 4.6.0): si algo modela o anima en el Mac, sale su ficha en la nave de todos los dispositivos, como en el PC.
+ANIM = [(re.compile(rx, re.I), que, lote) for rx, que, lote in (
+    (r"(^|[/ ])blender\S*(\s.*)?\s(-b\b|--background)", "renderiza en Blender", True),
+    (r"Blender\.app|(^|[/ ])blender(\s|$)", "modela en Blender", False),
+    (r"hunyuan3d|triposr|trellis|instantmesh|wonder3d|stable-fast-3d|\bsf3d\b", "modela en 3D", True),
+    (r"taller\.mjs|animacion\.js|claudeanimationbase|p5\.brush|\banime\b|[/_-]ep\d+([/_.-]|$)", "anima en código", True),
+    (r"remotion", "anima con Remotion", True), (r"hyperframes", "anima con HyperFrames", True),
+    (r"Krita\.app|OpenToonz|Synfig|Pencil2D|Moho|Cinema 4D|Maya\.app|Houdini|ZBrush|Toon Boom|Live2D|Spine\.app", "dibuja y anima", False))]
+
+def animador_mac(P, G, gpu_maquina=None):
+    """(ficha del Animador o None, pids que son suyos con todo su árbol)."""
+    hijos = {}
+    for q, pr in P.items(): hijos.setdefault(pr["ppid"], []).append(q)
+    suyos, ques, cpu, g, texto, quien = set(), [], 0.0, 0.0, "", None
+    for pid, pr in P.items():
+        if pid in suyos or pid == os.getpid(): continue
+        hit = next(((que, lote) for rx, que, lote in ANIM if rx.search(pr["cmd"][:600])), None)
+        if not hit: continue
+        arbol, pila = set(), [pid]
+        while pila:
+            q = pila.pop()
+            if q not in arbol: arbol.add(q); pila.extend(hijos.get(q, ()))
+        c = sum(P[q]["cpu"] for q in arbol if q in P)
+        if not hit[1] and c < 5: continue   # una app de ventana abierta y quieta no cuenta
+        suyos |= arbol; cpu += c; g += sum(G.get(q, 0) for q in arbol)
+        if hit[0] not in ques: ques.append(hit[0])
+        agente, _m, _q, _a = describir(pid, P); quien = quien or agente
+        q, n = pr["ppid"], 0
+        while q in P and n < 8: texto += " " + P[q]["cmd"][:200]; q = P[q]["ppid"]; n += 1
+        texto += " " + pr["cmd"][:300] + " " + cwd_de(pid)
+    if not ques: return None, suyos
+    t = texto.lower(); para = proy = None
+    for k, pr_, txt in (("gta", "GTA VI", "para los vídeos de GTA VI"), ("chf", "CHF", "para CHF"), ("mimo", "Mimo", "para Mimo"), ("anime", "Escuela de dibujo", "para el anime")):
+        if k in t: proy, para = pr_, txt; break
+    uso = " · ".join(x for x in (("CPU %d %%" % cpu) if cpu >= 1 else "", ("gráfica %d %%" % g) if g >= 1 else (("gráfica del Mac %d %%" % gpu_maquina) if gpu_maquina else "")) if x)
+    que = " y ".join(ques); que = que[:1].upper() + que[1:]
+    return ({"id": "animador:mac", "kind": "agent", "name": "Animador · Mac", "brand": "animador", "state": "run", "action": "anim",
+             "project": proy or "Escuela de dibujo", "task": (que + ((" · " + uso) if uso else ""))[:160],
+             "step": " · ".join(x for x in (para, ("lo lanzó " + quien) if quien else None) if x) or None, "ttl": 60}, suyos)
+
 def trabajo_mac(gpu_maquina=None):
     """Fichas para Faro de lo que trabaja en el Mac: una por agente (o una «Mac · proceso» si nadie lo lanzó)."""
     P, G = procesos(), gpu_pct(); fichas = {}
     def peso(pid): return G.get(pid, 0) * 2 + P[pid]["cpu"]
+    try: anim, suyos = animador_mac(P, G, gpu_maquina)
+    except Exception as e: print("animador:", e, flush=True); anim, suyos = None, set()
+    if anim: fichas["animador"] = anim
     cand = [pid for pid in P if not SISTEMA.match(os.path.basename(P[pid]["cmd"].split()[0]) if P[pid]["cmd"] else "x")
-            and pid != os.getpid() and (G.get(pid, 0) >= 10 or P[pid]["cpu"] >= 40)]
+            and pid != os.getpid() and pid not in suyos and (G.get(pid, 0) >= 10 or P[pid]["cpu"] >= 40)]
     if not G and (gpu_maquina or 0) >= 60:   # macOS sin datos por proceso: lo que tenga pinta de usar la gráfica
         cand += [pid for pid in P if re.search(r"whisper|tts|mlx|torch|ollama|llama|comfy", P[pid]["cmd"], re.I) and pid not in cand]
     for pid in sorted(cand, key=peso, reverse=True)[:4]:
