@@ -94,7 +94,7 @@ def maquina():
             "top": [{"name": n[:28], "cpu": round(c / ncpu, 1)} for c, _, n in top if c > 1],
             "fans": ventiladores(), "fan_diag": _FAN.get("diag")}
 
-VIGIA_V = "2026.12.03c"
+VIGIA_V = "2026.12.04"
 TEMP_PY = r"""
 import ctypes, ctypes.util, sys
 def lib(n):
@@ -256,8 +256,9 @@ def autoactualizar():
     except Exception as e: print("autoactualización:", e, flush=True)
 
 # ───────── quién trabaja en el Mac y en qué ─────────
-SISTEMA = re.compile(r"^(WindowServer|kernel_task|mds|mds_stores|mdworker|mdworker_shared|logd|launchd|backupd|corespotlightd|"
-                     r"photoanalysisd|mediaanalysisd|cloudd|bird|fileproviderd|syncthing|Finder|Dock|coreaudiod|vigia\.py)$", re.I)
+SISTEMA = re.compile(r"^(WindowServer|kernel_task|mds\w*|mdworker\w*|logd|launchd|backupd|corespotlightd|spotlightknowledged|"   # 2026.12.04: también
+                     r"photoanalysisd\S*|mediaanalysisd\S*|photolibraryd|cloudd|bird|fileproviderd|syncthing|Finder|Dock|coreaudiod|"     # sus variantes
+                     r"suggestd|triald|softwareupdated|nsurlsessiond|XprotectService|syspolicyd|trustd|vigia\.py)$", re.I)        # (mediaanalysisd-access…)
 AGENTES = [(re.compile(r"hermes", re.I), "Hermes", "hermes"), (re.compile(r"(^|/)codex\b|codex app-server|Codex\.app", re.I), "Codex", "gpt"),
            (re.compile(r"(^|/)claude(\s|$)|claude-code|Claude\.app", re.I), "Claude Code", "claude")]
 QUE = [(r"whisper", "transcribe"), (r"tts|qwen3.?tts|xtts|f5.?tts|voz|voice|rubberband", "genera voz"), (r"ollama|llama[-_.]?server|runner|mlx_lm", "modelo local"),
