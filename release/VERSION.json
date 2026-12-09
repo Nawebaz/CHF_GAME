@@ -1,1 +1,5 @@
-{"version": "2026.12.03-estelar-v4.6.8", "file": "faro-release.tar.gz", "sha256": "b91dfb4844e713d23c80e0f74998c46794f69423e7667d1bd844337d7f6d9f48"}
+{
+  "version": "2026.12.09-estelar-v4.6.9",
+  "file": "faro-release.tar.gz",
+  "sha256": "fb27a1b233cc673bad03d03ccc56522ae5920a47fbffd8364915c58bd90f8850"
+}
