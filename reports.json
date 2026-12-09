@@ -2072,19 +2072,19 @@
   "kind": "run",
   "cloud": true,
   "name": "Codex · modeladora",
-  "state": "run",
+  "state": "ok",
   "task": "Publicar versión",
   "project": "chf",
   "action": "code",
-  "pct": 50.0,
+  "pct": 100.0,
   "brand": "codex",
   "ttl": 300,
-  "src_at": "2026-12-09T14:41:17+01:00",
-  "at": "2026-12-09T14:41:17+01:00",
+  "src_at": "2026-12-09T14:41:58+01:00",
+  "at": "2026-12-09T14:41:58+01:00",
   "say": {
    "to": "Nawe",
-   "text": "Paquete verificado",
-   "at": "2026-12-09T14:41:17+01:00"
+   "text": "Publicación verificada",
+   "at": "2026-12-09T14:41:58+01:00"
   }
  }
 ]
