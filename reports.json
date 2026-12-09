@@ -2066,5 +2066,25 @@
   "artifact": {
    "name": "/home/iceland/Mimo/datos/montajes.json"
   }
+ },
+ {
+  "id": "codex-modeladora",
+  "kind": "run",
+  "cloud": true,
+  "name": "Codex · modeladora",
+  "state": "run",
+  "task": "Publicar versión",
+  "project": "chf",
+  "action": "code",
+  "pct": 50.0,
+  "brand": "codex",
+  "ttl": 300,
+  "src_at": "2026-12-09T14:41:17+01:00",
+  "at": "2026-12-09T14:41:17+01:00",
+  "say": {
+   "to": "Nawe",
+   "text": "Paquete verificado",
+   "at": "2026-12-09T14:41:17+01:00"
+  }
  }
 ]
