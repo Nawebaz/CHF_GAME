@@ -2,6 +2,12 @@
 
 Léelo antes de tocar la oficina (`web/office.js`) o su documentación. Lo más reciente, arriba.
 
+## 2026-12-10 · Flujo en directo (v4.7.0)
+- `GET /api/flujo?since=N` / `POST /api/flujo` (FLUJO en faro.py, 600 eventos en memoria). El panel es `web/flujo.js` y vive en
+  `#flujo`, fuera de `#side` y `#proj`: no lo metas en renderSide/renderProjects, que repintan cada 2 s.
+- Lo que informa ya sale como informe: `flujo_agentes` se salta los ids de REPORTS y los commits que solo tocan reports.json.
+- Paleta: fondo `#0B1512`, código `#8FDCAE` (el verde «trabaja»), marcas con sus colores. Nada de verde neón.
+
 ## 2026-11-17 16:10 · Diagnóstico del termómetro del Mac (v2.90)
 - `mac-vigia.py` manda `vigia` (su versión, `VIGIA_V`) y `temp_diag` (por qué no hay temperatura). `POST /api/machine` los guarda. Si tocas el vigía, sube `VIGIA_V`.
 
