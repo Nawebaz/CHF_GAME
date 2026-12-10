@@ -1,0 +1,103 @@
+From 1774278efb5d786330fbc1f14f3015fc6abda575 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 10 Dec 2026 10:25:55 +0000
+Subject: [PATCH] Faro 4.8.4: el Flujo no repite informes cuando solo cambian
+ cifras
+
+---
+ RELEASE-NOTES.md    |  5 +++++
+ VERSION             |  2 +-
+ faro.py             | 13 ++++++++-----
+ tests/test_flujo.py | 11 +++++++++++
+ 4 files changed, 25 insertions(+), 6 deletions(-)
+
+diff --git a/RELEASE-NOTES.md b/RELEASE-NOTES.md
+index 181d995..5da7389 100644
+--- a/RELEASE-NOTES.md
++++ b/RELEASE-NOTES.md
+@@ -1,5 +1,10 @@
+ ## 2026.12.03-estelar-v4.6.8 (auditoría)
+ 
++## 2026.12.10-estelar-v4.8.4 · Flujo sin ruido
++
++- El Flujo ya no saca una línea cada vez que solo cambian cifras (CPU, gráfica, porcentajes): el vigía del Mac mandaba «Mac · proceso sin agente» cada 15 s y tapaba lo importante. Cuenta como nuevo un cambio de estado, de texto o un mensaje.
++- Lo mismo para quien cambia de tarea en la nave.
++
+ ## 2026.12.10-estelar-v4.8.2 · Puente del actualizador al repositorio privado
+ 
+ - El actualizador sabe leer las releases de un repositorio privado: con `update.repo` y `update.token_file` descarga VERSION.json, el paquete y la firma por la API de contenidos de GitHub con token (`_release_get`, usado por `_self_update` y `verify_release`). La firma se sigue comprobando igual.
+diff --git a/VERSION b/VERSION
+index dd138e9..0aa4126 100644
+--- a/VERSION
++++ b/VERSION
+@@ -1 +1 @@
+-2026.12.10-estelar-v4.8.2
++2026.12.10-estelar-v4.8.4
+diff --git a/faro.py b/faro.py
+index 27fb73b..8445201 100644
+--- a/faro.py
++++ b/faro.py
+@@ -3124,14 +3124,17 @@ def flujo_post(body):
+     return {"ok": True, "added": n, "seq": FLUJO["seq"]}
+ 
+ _FLUJO_ST = {"run": "trabaja", "ok": "termina", "bad": "falla", "warn": "avisa", "off": "para"}
++def _flujo_sin_cifras(v):
++    return re.sub(r"\d+(?:[.,]\d+)?", "#", str(v or ""))
++
+ def flujo_informe(prev, r, body):
+     """Cada informe que trae algo nuevo (estado, tarea, paso, avance o un mensaje) sale en el flujo."""
+     st = parse_iso(body.get("src_at") or body.get("at") or "")
+     if st and (now() - st).total_seconds() > FLUJO_VIEJO: return   # 4.7.1: al arrancar vuelven a entrar informes viejos del buzón; no son actividad
+     who = r.get("name") or r.get("agent") or r.get("id")
+-    ch = [k for k in ("state", "task", "step", "action") if r.get(k) and r.get(k) != prev.get(k)]
+-    pct_ch = isinstance(r.get("pct"), (int, float)) and r.get("pct") != prev.get("pct")
+-    if not ch and not pct_ch and not body.get("say"): return
++    ch = [k for k in ("state", "task", "step", "action") if r.get(k) and _flujo_sin_cifras(r.get(k)) != _flujo_sin_cifras(prev.get(k))]
++    pct_ch = isinstance(r.get("pct"), (int, float)) and r.get("pct") != prev.get("pct") and r.get("kind") != "agent"
++    if not ch and not pct_ch and not body.get("say"): return   # 4.8.4: si solo cambian cifras (CPU, gráfica…), no es actividad nueva
+     verb = _FLUJO_ST.get(r.get("state"), "informa") if "state" in ch or not prev else ("avanza" if pct_ch and not ch else "informa")
+     bits = [r.get("task") or "", r.get("step") or ""]
+     if isinstance(r.get("pct"), (int, float)): bits.append("%d %%" % r["pct"])
+@@ -3139,7 +3142,7 @@ def flujo_informe(prev, r, body):
+     if body.get("say"): lines.append("» " + str((body["say"] or {}).get("text") if isinstance(body["say"], dict) else body["say"]))
+     if body.get("artifact"): lines.append("⇢ " + str((body["artifact"] or {}).get("name") if isinstance(body["artifact"], dict) else body["artifact"]))
+     flujo_add("informe", who, verb, " · ".join(b for b in bits if b), lines, brand=r.get("brand"),
+-              key="inf:%s:%s" % (r.get("id"), body.get("src_at") or r.get("at")), extra={"project": r.get("project")})
++              key="inf:%s:%s" % (r.get("id"), body["src_at"]) if body.get("src_at") else "inf:%s:%s:%x" % (r.get("id"), r.get("at"), hash((verb, tuple(bits))) & 0xffff), extra={"project": r.get("project")})
+ 
+ def flujo_agentes(agents):
+     """Quien entra o sale de la nave, o cambia de tarea (cubre lo que no informa: procesos, Hermes, Codex local, el Animador…)."""
+@@ -3152,7 +3155,7 @@ def flujo_agentes(agents):
+     if old is None: return                                 # primer repaso tras arrancar: no es actividad nueva
+     for k, (nm, task, br) in cur.items():
+         if k not in old: flujo_add("nave", nm, "entra", task, brand=br)
+-        elif task and task != old[k][1]: flujo_add("nave", nm, "cambia", task, brand=br)
++        elif task and _flujo_sin_cifras(task) != _flujo_sin_cifras(old[k][1]): flujo_add("nave", nm, "cambia", task, brand=br)
+     for k, (nm, task, br) in old.items():
+         if k not in cur: flujo_add("nave", nm, "sale", task, brand=br)
+ 
+diff --git a/tests/test_flujo.py b/tests/test_flujo.py
+index 082a7e8..76fce90 100644
+--- a/tests/test_flujo.py
++++ b/tests/test_flujo.py
+@@ -45,6 +45,17 @@ class Flujo(unittest.TestCase):
+         m.report({"id": "claude-nuevo", "name": "Claude · Nuevo", "state": "run", "task": "x"})
+         self.assertEqual(len(self.ev(src="informe")), 1)
+ 
++    def test_solo_cifras_no_es_actividad(self):
++        m = self.m
++        m.report({"id": "mac:sinaviso", "name": "Mac · proceso sin agente", "kind": "agent", "state": "run", "task": "Google Chrome · CPU 41 % · GPU 12 %", "pct": 41})
++        m.report({"id": "mac:sinaviso", "task": "Google Chrome · CPU 57 % · GPU 9 %", "pct": 57})
++        self.assertEqual(len(self.ev(src="informe")), 1)
++        m.report({"id": "mac:sinaviso", "task": "Blender · CPU 90 %"})
++        self.assertEqual(len(self.ev(src="informe")), 2)
++        m.flujo_agentes([{"id": "sinaviso:x", "name": "Sin avisar", "state": "run", "task": "python 30 %"}])
++        m.flujo_agentes([{"id": "sinaviso:x", "name": "Sin avisar", "state": "run", "task": "python 75 %"}])
++        self.assertFalse(self.ev(src="nave"))
++
+     def test_nave_entra_y_sale_sin_duplicar_informes(self):
+         m = self.m
+         m.flujo_agentes([{"id": "live:hermes", "name": "Hermes", "state": "run", "task": "cron"}]); self.assertFalse(m.FLUJO["ev"])   # arranque
+-- 
+2.43.0
+
