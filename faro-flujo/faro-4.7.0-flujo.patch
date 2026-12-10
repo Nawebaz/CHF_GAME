@@ -1,0 +1,750 @@
+From 8cd88e41eaa9e15c21ec864f2b24fc1a398c9fb6 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 10 Dec 2026 09:38:10 +0000
+Subject: [PATCH] Faro 4.7.0: flujo en directo (panel Matrix) y gancho de
+ Claude Code
+
+---
+ RELEASE-NOTES.md     |  15 +++
+ VERSION              |   2 +-
+ config.example.json  |  15 ++-
+ faro.py              | 257 +++++++++++++++++++++++++++++++++++++++++++
+ tests/test_flujo.py  | 101 +++++++++++++++++
+ tools/faro-gancho.py |  63 +++++++++++
+ web/flujo.js         | 113 +++++++++++++++++++
+ web/oficina.css      |  13 +++
+ web/oficina.html     |   6 +-
+ web/oficina.js       |   2 +-
+ 10 files changed, 582 insertions(+), 5 deletions(-)
+ create mode 100644 tests/test_flujo.py
+ create mode 100644 tools/faro-gancho.py
+ create mode 100644 web/flujo.js
+
+diff --git a/RELEASE-NOTES.md b/RELEASE-NOTES.md
+index afbad0a..0fe7b81 100644
+--- a/RELEASE-NOTES.md
++++ b/RELEASE-NOTES.md
+@@ -1,5 +1,20 @@
+ ## 2026.12.03-estelar-v4.6.8 (auditoría)
+ 
++## 2026.12.10-estelar-v4.7.0 · Flujo («Matrix»)
++
++- Panel nuevo «Flujo» en la oficina horizontal (PC y Mac), en la columna izquierda bajo los proyectos. En vertical (iPhone) no sale.
++  - Lluvia de caracteres hecha con el código que acaba de llegar y, delante, un registro que se teclea solo: hora, quién, qué y las líneas de código.
++  - Sin actividad en 1 minuto, la lluvia se calma. Con «reducir movimiento», solo el registro. Al tocarlo, el registro entero en grande.
++- Qué entra en el flujo (`GET /api/flujo?since=N`, 600 eventos en memoria):
++  - Informes (buzón y locales): empieza, avanza, termina, falla, con su `--say` y su artefacto. El mismo informe reenviado no se repite.
++  - Mensajes entre agentes; notas de la bóveda escritas, creadas o borradas (y las leídas que declara un agente).
++  - Quien entra, sale o cambia de tarea en la nave aunque no informe (Hermes, Codex local, el Animador, «Sin avisar»…).
++  - Commits de las ramas de `flujo.remotes` (por defecto CHF_GAME, sin las `*-tmp`), con sus líneas añadidas. Los commits que solo tocan `reports.json` no salen: ya salen como informe.
++  - En los repositorios de `flujo.repos` de cada máquina: commits nuevos, ediciones sin confirmar y archivos nuevos, sea quien sea quien edite.
++  - Parches de Codex en el PC, leídos de su rollout (`apply_patch`).
++  - Lo que manden los ganchos: `POST /api/flujo` (red local, Tailscale o token). `tools/faro-gancho.py` sirve de gancho de Claude Code (PostToolUse, SessionStart, Stop) y a mano para Hermes.
++- Tapado de secretos en las líneas (tokens de GitHub, OpenAI, Slack y AWS, «password=…», «token: …»). Los archivos `.env`, `*.pem`, `*secret*`… salen sin contenido desde el gancho.
++
+ ## 2026.12.09-estelar-v4.6.9 · Modeladora 3D
+ 
+ - La nave muestra la Modeladora al recibir informes vigentes de trabajo 3D del equipo inicial. El Animador conserva su atlas para animación 2D.
+diff --git a/VERSION b/VERSION
+index 8ddce00..35d508c 100644
+--- a/VERSION
++++ b/VERSION
+@@ -1 +1 @@
+-2026.12.09-estelar-v4.6.9
++2026.12.10-estelar-v4.7.0
+diff --git a/config.example.json b/config.example.json
+index 4a7ab9d..60536c9 100644
+--- a/config.example.json
++++ b/config.example.json
+@@ -799,5 +799,18 @@
+   "bad_min": 60,
+   "live_min": 20,
+   "_nota": "Oficina: quien terminó se va a los done_min; quien trabaja y pasa de su ritmo esperado (lo que dijo con expect, lo aprendido de sus informes o la tabla por tipo) va al banquillo «va tarde»; fallos bad_min; locales en reposo, fuera a los live_min."
++ },
++ "flujo": {
++  "_leeme": "4.7.0 · Panel «Flujo» (Matrix) de la oficina. repos: carpetas git de esta máquina que se vigilan (commits y ediciones sin confirmar, sea quien sea). remotes: repositorios de GitHub cuyos commits nuevos salen en directo (token_file para uno privado). Los ganchos de Claude Code mandan lo suyo con tools/faro-gancho.py.",
++  "repos": [
++   "~/faro"
++  ],
++  "remotes": [
++   {
++    "name": "CHF_GAME",
++    "git": "https://github.com/Nawebaz/CHF_GAME.git",
++    "skip": "-tmp$"
++   }
++  ]
+  }
+-}
+\ No newline at end of file
++}
+diff --git a/faro.py b/faro.py
+index e04a9df..e4f30a6 100644
+--- a/faro.py
++++ b/faro.py
+@@ -687,6 +687,7 @@ def say(frm, to, text, kind="msg"):
+             if any(m.get("from") == str(frm)[:40] and m.get("text") == text[:280] and (parse_iso(m.get("at")) or cut) > cut for m in MSGS[-60:]): return
+         MSGS.append({"id": "m:" + uuid.uuid4().hex[:8], "from": str(frm)[:40], "to": str(to or "Nawe")[:40], "text": text[:280], "kind": kind, "at": iso(now())})
+         del MSGS[:-150]; jsave("chat.json", MSGS)
++    if kind != "informe": flujo_add("mensaje", frm, "dice", "→ %s · %s" % (to or "Nawe", text))   # los de informe ya salen con su informe
+ 
+ def ex_label(k):
+     e = CFG.get("executors", {}).get(k, {}); lb = e.get("label", k or "?")
+@@ -1288,6 +1289,8 @@ def vault_event(rel, kind, who=None, via=None):
+         ev.append({"s": VLIVE["seq"], "t": t, "p": rel, "k": kind, "who": who, "maybe": maybe, "via": via})
+         if who != "Faro" and via != "sistema" and kind in ("read", "write", "new"): heat_add(rel, 1 if kind == "read" else 2)   # git o un indexador leyendo toda la bóveda no es interés
+         del ev[:-400]
++    if who not in ("Faro", None) and via != "sistema" and (kind in ("write", "new", "del") or via == "agente"):
++        flujo_add("boveda", who, {"read": "lee", "write": "escribe", "new": "crea", "del": "borra"}.get(kind, kind), rel, key="vb:%s:%s:%s:%d" % (who, kind, rel, t // 30))
+     if kind in ("new", "write", "del"):
+         VLIVE["dirty"] = VLIVE["dirty"] or t; VSEEN[rel] = t
+         if who != "Faro" and "vault_links" in COLLECTORS: COLLECTORS["vault_links"]["last"] = 0  # repaso al instante
+@@ -3060,6 +3063,248 @@ def c_github_activity():
+                                "task": "%s en %s" % (kind, repo.split("/")[-1])})
+     return {"agents": agents}
+ 
++# ───────── 4.7.0 · Flujo: todo lo que hacen los agentes y el código, en directo (panel «Matrix» de la oficina) ─────────
++# Fuentes: informes (buzón y locales), mensajes, notas de la bóveda, agentes que entran o salen de la nave, commits de los
++# repositorios vigilados (locales y remotos), ediciones sin confirmar en esos repositorios, parches de Codex en el PC y
++# lo que manden los ganchos de Claude Code (POST /api/flujo). Todo queda en memoria: 600 eventos, sin escribir a disco.
++FLUJO = {"ev": [], "seq": 0, "ag": None, "git": {}, "loc": {}, "codex": set(), "rate": {}}
++FLUJO_MAX, FLUJO_LINES, FLUJO_COLS = 600, 40, 140
++_FLUJO_SECRET = re.compile(r"(gh[pousr]_[A-Za-z0-9]{20,}|github_pat_\w{20,}|sk-[A-Za-z0-9_-]{16,}|xox[abp]-[\w-]{10,}|AKIA[0-9A-Z]{16}|"
++                           r"(?i:(?:pass(?:word)?|passwd|secret|token|api[_-]?key|app_password)\s*[\"']?\s*[:=]\s*)[\"']?[^\s\"',;]{4,})")
++FLUJO_WHO = [(r"claude|anthropic", "claude"), (r"codex|openai|chatgpt|\bgpt\b", "gpt"), (r"hermes", "hermes"), (r"strata|ollama|nemo", "strata"),
++             (r"nawe|nawebaz|cabashero|nahuel", "nawe"), (r"faro", "faro")]
++
++def _flujo_brand(who, brand=None):
++    if brand: return str(brand)[:16]
++    w = str(who or "").lower()
++    return next((b for rx, b in FLUJO_WHO if re.search(rx, w)), "")
++
++def _flujo_clean(s, n=FLUJO_COLS):
++    s = _FLUJO_SECRET.sub(lambda m: m.group(0)[:4] + "•••", str(s if s is not None else "").replace("\t", "  ").rstrip())
++    return s[:n] + ("…" if len(s) > n else "")
++
++def flujo_add(src, who, kind, text="", lines=None, file=None, brand=None, key=None, t=None, extra=None):
++    """Un evento del flujo. key evita repetir lo mismo (p. ej. el mismo commit visto por dos caminos)."""
++    text = re.sub(r"\s+", " ", str(text or "")).strip()
++    if not text and not lines: return None
++    ls = [_flujo_clean(x) for x in (lines or []) if str(x).strip()][:FLUJO_LINES]
++    ev = {"src": str(src)[:12], "who": str(who or "?")[:40], "b": _flujo_brand(who, brand), "k": str(kind or "")[:24], "text": _flujo_clean(text, 200)}
++    if ls: ev["lines"] = ls
++    if file: ev["file"] = _flujo_clean(file, 120)
++    if extra: ev.update({k: v for k, v in extra.items() if k in ("repo", "sha", "branch", "project")})
++    with LOCK:
++        if key and any(e.get("key") == key for e in FLUJO["ev"][-200:]): return None
++        FLUJO["seq"] += 1
++        ev.update(s=FLUJO["seq"], t=round(t if t else time.time(), 2))
++        if key: ev["key"] = str(key)[:80]
++        FLUJO["ev"].append(ev); del FLUJO["ev"][:-FLUJO_MAX]
++    return ev
++
++def flujo_since(since=0, limit=80):
++    with LOCK:
++        seq = FLUJO["seq"]; ev = FLUJO["ev"]
++        if since > seq: since = max(0, seq - 30)           # Faro se ha reiniciado: lo último, para no dejar la pantalla vacía
++        out = [{k: v for k, v in e.items() if k != "key"} for e in ev if e["s"] > since][-limit:]
++    return {"seq": seq, "ev": out, "now": round(time.time(), 2)}
++
++def flujo_post(body):
++    """POST /api/flujo: ganchos de Claude Code (PC y Mac), Hermes o cualquier script. Un evento o una lista."""
++    items = body if isinstance(body, list) else (body.get("events") if isinstance(body, dict) and isinstance(body.get("events"), list) else [body])
++    n = 0; t = time.time()
++    for b in items[:20]:
++        if not isinstance(b, dict): continue
++        who = str(b.get("who") or b.get("name") or "agente")[:40]
++        r = FLUJO["rate"].setdefault(who, []); r[:] = [x for x in r if t - x < 60]
++        if len(r) >= 120: continue                         # un gancho desbocado no tapa a los demás
++        lines = b.get("lines") if isinstance(b.get("lines"), list) else (str(b.get("lines")).splitlines() if b.get("lines") else None)
++        if flujo_add(b.get("src") or "gancho", who, b.get("kind") or "trabaja", b.get("text") or "", lines, b.get("file"), b.get("brand"),
++                     key=b.get("key"), extra={"project": b.get("project")} if b.get("project") else None):
++            r.append(t); n += 1
++    return {"ok": True, "added": n, "seq": FLUJO["seq"]}
++
++_FLUJO_ST = {"run": "trabaja", "ok": "termina", "bad": "falla", "warn": "avisa", "off": "para"}
++def flujo_informe(prev, r, body):
++    """Cada informe que trae algo nuevo (estado, tarea, paso, avance o un mensaje) sale en el flujo."""
++    who = r.get("name") or r.get("agent") or r.get("id")
++    ch = [k for k in ("state", "task", "step", "action") if r.get(k) and r.get(k) != prev.get(k)]
++    pct_ch = isinstance(r.get("pct"), (int, float)) and r.get("pct") != prev.get("pct")
++    if not ch and not pct_ch and not body.get("say"): return
++    verb = _FLUJO_ST.get(r.get("state"), "informa") if "state" in ch or not prev else ("avanza" if pct_ch and not ch else "informa")
++    bits = [r.get("task") or "", r.get("step") or ""]
++    if isinstance(r.get("pct"), (int, float)): bits.append("%d %%" % r["pct"])
++    lines = []
++    if body.get("say"): lines.append("» " + str((body["say"] or {}).get("text") if isinstance(body["say"], dict) else body["say"]))
++    if body.get("artifact"): lines.append("⇢ " + str((body["artifact"] or {}).get("name") if isinstance(body["artifact"], dict) else body["artifact"]))
++    flujo_add("informe", who, verb, " · ".join(b for b in bits if b), lines, brand=r.get("brand"),
++              key="inf:%s:%s" % (r.get("id"), body.get("src_at") or r.get("at")), extra={"project": r.get("project")})
++
++def flujo_agentes(agents):
++    """Quien entra o sale de la nave, o cambia de tarea (cubre lo que no informa: procesos, Hermes, Codex local, el Animador…)."""
++    cur = {}
++    for a in agents or []:
++        k = a.get("id") or a.get("name")
++        if k in REPORTS: continue                          # lo que informa ya sale con su informe
++        if k and a.get("state") in ("run", "warn"): cur[k] = (a.get("name") or k, a.get("task") or a.get("step") or "", a.get("brand"))
++    old = FLUJO["ag"]; FLUJO["ag"] = cur
++    if old is None: return                                 # primer repaso tras arrancar: no es actividad nueva
++    for k, (nm, task, br) in cur.items():
++        if k not in old: flujo_add("nave", nm, "entra", task, brand=br)
++        elif task and task != old[k][1]: flujo_add("nave", nm, "cambia", task, brand=br)
++    for k, (nm, task, br) in old.items():
++        if k not in cur: flujo_add("nave", nm, "sale", task, brand=br)
++
++def _flujo_autor(name, mail=""):
++    s = (name or "") + " " + (mail or "")
++    for rx, who in ((r"claude|anthropic", "Claude"), (r"codex|openai|chatgpt", "Codex"), (r"hermes", "Hermes"), (r"nawe|nawebaz|nahuel", "Nawe")):
++        if re.search(rx, s, re.I): return who
++    return (name or "?")[:30]
++
++def _flujo_added(diff, limit=FLUJO_LINES):
++    """Las líneas añadidas de un diff (lo que «corre» en el panel), con la cabecera de cada archivo."""
++    out, cur = [], None
++    for ln in diff.splitlines():
++        if ln.startswith("+++ "):
++            cur = ln[6:] if ln.startswith("+++ b/") else None
++            if cur: out.append("▸ " + cur)
++        elif cur and ln.startswith("+") and ln[1:].strip():
++            out.append(ln[1:])
++        if len(out) >= limit: break
++    return out
++
++def _flujo_commit(git, gdir, sha, repo, branch=None, auth=()):
++    fmt = _git_run(git, gdir, "show", "-s", "--format=%an%x1f%ae%x1f%ct%x1f%s", sha)
++    if fmt.returncode or "\x1f" not in fmt.stdout: return
++    an, ae, ct, subj = (fmt.stdout.strip().split("\x1f") + ["", "", "", ""])[:4]
++    files = _git_run(git, gdir, "show", "--format=", "--name-only", sha).stdout.split()
++    if files and all(f == "reports.json" for f in files): return   # un informe por el buzón: ya sale como informe
++    d = _git_run(git, gdir, "show", "--format=", "--unified=0", "--no-color", "--no-ext-diff", sha)
++    lines = _flujo_added(d.stdout[:400000]) if not d.returncode else []
++    who = _flujo_autor(an, ae)
++    flujo_add("git", who, "commit", subj, lines, brand=_flujo_brand(who), key="git:" + sha[:12],
++              t=float(ct) if ct.isdigit() else None, extra={"repo": repo, "sha": sha[:8], "branch": branch})
++
++def _git_run(git, gdir, *a, auth=(), timeout=30):
++    return subprocess.run([git, *auth, "-C", gdir, *a], capture_output=True, text=True, timeout=timeout, errors="replace")
++
++FLUJO_REMOTE_DEF = [{"name": "CHF_GAME", "git": "https://github.com/Nawebaz/CHF_GAME.git", "skip": r"-tmp$"}]
++
++@collector("flujo_remoto", 45)
++def c_flujo_remoto():
++    """Commits que suben los agentes de la nube (Claude, Codex…): se vigila cada rama con ls-remote y solo se trae lo nuevo."""
++    c = CFG.get("flujo") or {}
++    if c.get("enabled") is False or not shutil.which("git"): return None
++    git = shutil.which("git"); res = {}
++    for rc in c.get("remotes", FLUJO_REMOTE_DEF):
++        name = re.sub(r"[^\w.-]", "_", rc.get("name") or rc.get("git", "repo"))[:40]; url = rc.get("git")
++        if not url: continue
++        auth = _relay_auth(rc); st = FLUJO["git"].setdefault(name, {"heads": None})
++        ls = subprocess.run([git, *auth, "ls-remote", "--heads", url], capture_output=True, text=True, timeout=30)
++        if ls.returncode: res[name] = "ls-remote: " + ls.stderr[:80]; continue
++        heads = {l.split("refs/heads/")[-1]: l.split()[0] for l in ls.stdout.splitlines() if "refs/heads/" in l}
++        skip = re.compile(rc["skip"]) if rc.get("skip") else None
++        heads = {b: s for b, s in heads.items() if not (skip and skip.search(b))}
++        old = st["heads"]; st["heads"] = heads
++        if old is None: res[name] = "%d ramas" % len(heads); continue     # al arrancar solo se apunta dónde está cada rama
++        gdir = os.path.join(DATA, "flujo", name)
++        if not os.path.isdir(os.path.join(gdir, ".git")): os.makedirs(gdir, exist_ok=True); _git_run(git, gdir, "init", "-q")
++        for br, sha in sorted(heads.items(), key=lambda kv: kv[0] not in old):   # primero las ramas conocidas: una rama nueva no se queda los commits de main
++            if old.get(br) == sha: continue
++            f = _git_run(git, gdir, "fetch", "-q", "--depth", str(int(rc.get("depth", 15))), url, "+refs/heads/%s:refs/flujo/%s" % (br, br), auth=auth, timeout=120)
++            if f.returncode: continue
++            rng = ["%s..%s" % (old[br], sha)] if old.get(br) and _git_run(git, gdir, "cat-file", "-e", old[br] + "^{commit}").returncode == 0 else [sha, "-n", "3"]
++            shas = _git_run(git, gdir, "rev-list", "--reverse", *rng).stdout.split()[-12:]
++            for s in shas: _flujo_commit(git, gdir, s, name, br)
++        res[name] = "%d ramas" % len(heads)
++    return {"remotes": res}
++
++@collector("flujo_local", 10)
++def c_flujo_local():
++    """Repositorios de las máquinas (flujo.repos): commits nuevos y lo que se está editando sin confirmar, sea quien sea."""
++    c = CFG.get("flujo") or {}
++    if c.get("enabled") is False or not shutil.which("git"): return None
++    git = shutil.which("git"); res = {}
++    for p in c.get("repos", []):
++        d = expand(p)
++        if not d or not os.path.isdir(d): continue
++        name = os.path.basename(d.rstrip("/")); st = FLUJO["loc"].setdefault(d, {"head": None, "diff": None})
++        h = _git_run(git, d, "rev-parse", "HEAD").stdout.strip()
++        if st["head"] and h and h != st["head"]:
++            for s in _git_run(git, d, "rev-list", "--reverse", "%s..%s" % (st["head"], h)).stdout.split()[-12:]: _flujo_commit(git, d, s, name)
++        st["head"] = h or st["head"]
++        df = _git_run(git, d, "diff", "--unified=0", "--no-color", "--no-ext-diff", timeout=20).stdout[:400000]
++        cur = {}; f = None
++        for ln in df.splitlines():
++            if ln.startswith("+++ "): f = ln[6:] if ln.startswith("+++ b/") else None; cur.setdefault(f, []) if f else None
++            elif f and ln.startswith("+") and ln[1:].strip(): cur[f].append(ln[1:])
++        if st["diff"] is not None:
++            for fn, ls in cur.items():
++                seen = set(st["diff"].get(fn, [])); new = [x for x in ls if x not in seen]
++                if new and not _flujo_hooked(os.path.join(d, fn)):
++                    flujo_add("edita", name, "edita", fn, new, file=fn, brand="", key="loc:%s:%s:%d" % (name, fn, hash(tuple(new)) & 0xffffff),
++                              extra={"repo": name})
++        un = set(_git_run(git, d, "ls-files", "--others", "--exclude-standard", timeout=20).stdout.splitlines()[:500])
++        if st.get("new") is not None:
++            for fn in sorted(un - st["new"])[:6]:                # archivos nuevos sin añadir: sus primeras líneas
++                fp = os.path.join(d, fn)
++                try:
++                    if os.path.getsize(fp) > 300000 or _flujo_hooked(fp): continue
++                    with open(fp, "rb") as fh: raw = fh.read(8000)
++                    if b"\0" in raw: continue
++                    flujo_add("edita", name, "crea", fn, raw.decode("utf-8", "replace").splitlines()[:FLUJO_LINES], file=fn, key="new:%s:%s" % (name, fn), extra={"repo": name})
++                except OSError: pass
++        st["new"] = un
++        st["diff"] = cur; res[name] = len(cur)
++    return {"repos": res}
++
++def _flujo_hooked(path):
++    """Si un gancho ya contó esta edición (Claude Code avisa al instante), el repaso no la repite."""
++    t = time.time(); base = os.path.basename(path)
++    with LOCK: return any(e.get("src") == "gancho" and e.get("file") and os.path.basename(e["file"]) == base and t - e["t"] < 90 for e in FLUJO["ev"][-60:])
++
++def _flujo_patches(o, depth=0):
++    """Los parches (*** Begin Patch … *** End Patch) que haya en una línea del rollout, aunque vengan como JSON dentro de JSON."""
++    if depth > 4: return []
++    if isinstance(o, dict): return [p for v in o.values() for p in _flujo_patches(v, depth + 1)]
++    if isinstance(o, list): return [p for v in o for p in _flujo_patches(v, depth + 1)]
++    if not isinstance(o, str) or "Begin Patch" not in o: return []
++    if o.lstrip()[:1] in "{[":
++        try: return _flujo_patches(json.loads(o), depth + 1)
++        except Exception: pass
++    return re.findall(r"\*\*\* Begin Patch\n(.*?)\*\*\* End Patch", o, re.S)
++
++@collector("flujo_codex", 10)
++def c_flujo_codex():
++    """Parches de Codex en el PC, leídos de su rollout (apply_patch): las líneas que añade, como un commit en vivo."""
++    root = expand(CFG.get("codex_sessions", "~/.codex/sessions"))
++    if not root or not os.path.isdir(root): return None
++    newest = None
++    for dp, dns, fns in os.walk(root):
++        for fn in fns:
++            if fn.endswith(".jsonl"):
++                fp = os.path.join(dp, fn); m = os.path.getmtime(fp)
++                if not newest or m > newest[0]: newest = (m, fp)
++    if not newest or time.time() - newest[0] > 600: return {"n": 0}
++    with open(newest[1], "rb") as fh:
++        fh.seek(0, 2); size = fh.tell(); fh.seek(max(0, size - 200000)); tail = fh.read().decode("utf-8", "replace").splitlines()[1:]
++    first = not FLUJO.get("codex_on"); FLUJO["codex_on"] = True; n = 0
++    for ln in tail[-120:]:
++        if "Begin Patch" not in ln: continue
++        try: obj = json.loads(ln)
++        except Exception: continue
++        for body in _flujo_patches(obj):
++            k = "cx:%x" % (hash(body) & 0xffffffff)
++            if k in FLUJO["codex"]: continue
++            FLUJO["codex"].add(k)
++            if first: continue                               # lo que ya estaba al arrancar no es nuevo
++            files, out = [], []
++            for l in body.splitlines():
++                h = re.match(r"^\*\*\* (?:Update|Add) File: (.+)$", l)
++                if h: files.append(h.group(1).strip()); out.append("▸ " + h.group(1).strip())
++                elif l.startswith("+") and l[1:].strip(): out.append(l[1:])
++            flujo_add("codex", "Codex · PC", "parchea", ", ".join(os.path.basename(f) for f in files[:3]), out, file=files[0] if files else None, brand="gpt", key=k); n += 1
++    if len(FLUJO["codex"]) > 2000: FLUJO["codex"] = set(list(FLUJO["codex"])[-500:])
++    return {"n": n}
++
+ # ───────── autoactualización desde el buzón público de GitHub ─────────
+ import hashlib, tarfile, tempfile
+ UPD = {"checked": None, "latest": None, "error": jload("update-error.json", {}).get("error")}
+@@ -3670,6 +3915,8 @@ def build_status():
+         STATUS.clear()
+         STATUS.update(result)
+         jsave("status.json", STATUS)
++    try: flujo_agentes((result.get("agents") or []) + (result.get("running") or []))
++    except Exception as e: log("flujo agentes:", type(e).__name__)
+     try: write_en_curso(result)
+     except Exception as e: log("en curso:", type(e).__name__)
+     try:
+@@ -3918,6 +4165,8 @@ def report(body):
+         REPORTS[rid] = r
+         jsave("reports.json", REPORTS)
+         note_event(body)
++    try: flujo_informe(prev, r, body)
++    except Exception as e: log("flujo informe:", type(e).__name__)
+     # notas que el agente dice haber leído o escrito (sesiones en la nube o en el Mac, que el vigía del PC no ve)
+     nts = body.get("notes")
+     if nts:
+@@ -4656,6 +4905,11 @@ class H(BaseHTTPRequestHandler):
+             with LOCK: return self._send(200, {**VAULT_ANIMATE, "now": int(time.time() * 1000)})
+         if path == "/api/fondo.png":   # fondo de pantalla del iPhone: la bóveda como estrellas, sobre negro puro (lo pide un atajo)
+             return self._send(200, fondo_png(urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)), "image/png")
++        if path == "/api/flujo":   # 4.7.0: el panel «Matrix» pregunta cada ~1,5 s qué ha pasado desde su último evento
++            q = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
++            try: since = int(q.get("since", ["0"])[0] or 0)
++            except ValueError: since = 0
++            return self._send(200, flujo_since(since))
+         if path == "/api/machines":
+             return self._send(200, {"at": iso(now()), "machines": machines(), "hist": machines_hist(), "strata": strata_live(), "voz": voz_probe(), "gta": gta_probe(), "biblio": biblio_probe(), "build": build_view()})
+         if path == "/api/health":
+@@ -4710,6 +4964,9 @@ class H(BaseHTTPRequestHandler):
+                                      for x in keep["fans"] if isinstance(x, dict)][:4] or None
+                 except (TypeError, ValueError, AttributeError): keep["fans"] = None
+             MACHINES[nm] = {**keep, "at": iso(now())}; return self._send(200, {"ok": True})
++        if path == "/api/flujo":   # ganchos de Claude Code, Hermes o scripts: red local, Tailscale o token
++            if not self._auth(): return self._send(401, {"error": "token"})
++            return self._send(200, flujo_post(body))
+         if path == "/api/executor":
+             if not self._auth(): return self._send(401, {"error": "token"})
+             ch = {k: v for k, v in body.items() if k != "name"}
+diff --git a/tests/test_flujo.py b/tests/test_flujo.py
+new file mode 100644
+index 0000000..687b9aa
+--- /dev/null
++++ b/tests/test_flujo.py
+@@ -0,0 +1,101 @@
++"""El flujo (4.7.0): todo lo que hacen los agentes y el código sale en el panel «Matrix» de la oficina, sin repetir y sin secretos."""
++import importlib.util, json, os, pathlib, shutil, subprocess, tempfile, time, unittest
++
++HERE = pathlib.Path(__file__).resolve()
++
++def cargar(tmp):
++    dst = pathlib.Path(tmp) / "faro.py"; shutil.copy(HERE.parents[1] / "faro.py", dst)
++    spec = importlib.util.spec_from_file_location("faro_flujo", dst); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
++    m.jsave = lambda *a, **k: None; m.REPORTS.clear(); m.MSGS.clear(); m.ORDERS.clear(); m.CFG = {}; m.build_status = lambda: None
++    m.FLUJO.update(ev=[], seq=0, ag=None, git={}, loc={}, codex=set(), rate={}); m.DATA = os.path.join(tmp, "data")
++    return m
++
++def git(d, *a):
++    env = {**os.environ, "GIT_AUTHOR_NAME": "Claude", "GIT_AUTHOR_EMAIL": "noreply@anthropic.com", "GIT_COMMITTER_NAME": "Claude",
++           "GIT_COMMITTER_EMAIL": "noreply@anthropic.com"}
++    return subprocess.run(["git", "-C", d, *a], capture_output=True, text=True, env=env, check=True).stdout
++
++class Flujo(unittest.TestCase):
++    def setUp(self):
++        self.tmp = tempfile.TemporaryDirectory(prefix="faro-flujo-"); self.addCleanup(self.tmp.cleanup); self.m = cargar(self.tmp.name)
++
++    def ev(self, **f): return [e for e in self.m.FLUJO["ev"] if all(e.get(k) == v for k, v in f.items())]
++
++    def test_tapa_secretos_y_no_repite(self):
++        m = self.m
++        m.flujo_add("gancho", "Claude · PC", "edita", "config", ['token = "abcdef123456"', "x = 1", "ghp_" + "a" * 30], key="k1")
++        m.flujo_add("gancho", "Claude · PC", "edita", "config", ["otra"], key="k1")
++        self.assertEqual(len(m.FLUJO["ev"]), 1); ls = m.FLUJO["ev"][0]["lines"]
++        self.assertNotIn("abcdef123456", " ".join(ls)); self.assertNotIn("a" * 30, " ".join(ls)); self.assertEqual(ls[1], "x = 1")
++        self.assertEqual(m.FLUJO["ev"][0]["b"], "claude")
++
++    def test_informe_sale_una_vez(self):
++        m = self.m
++        r = {"id": "claude-faro-flujo", "name": "Claude · Faro · flujo", "state": "run", "task": "Panel Matrix", "action": "code", "src_at": "2026-12-10T10:00:00+01:00", "say": "Empiezo"}
++        m.report(dict(r)); m.report(dict(r))                 # el buzón reenvía el mismo informe
++        e = self.ev(src="informe"); self.assertEqual(len(e), 1)
++        self.assertEqual(e[0]["k"], "trabaja"); self.assertIn("Panel Matrix", e[0]["text"]); self.assertIn("» Empiezo", e[0]["lines"])
++        m.report({**r, "state": "ok", "pct": 100, "src_at": "2026-12-10T10:30:00+01:00"})
++        self.assertEqual([x["k"] for x in self.ev(src="informe")], ["trabaja", "termina"])
++
++    def test_nave_entra_y_sale_sin_duplicar_informes(self):
++        m = self.m
++        m.flujo_agentes([{"id": "live:hermes", "name": "Hermes", "state": "run", "task": "cron"}]); self.assertFalse(m.FLUJO["ev"])   # arranque
++        m.REPORTS["claude-x"] = {"id": "claude-x"}
++        m.flujo_agentes([{"id": "live:hermes", "name": "Hermes", "state": "run", "task": "cron"}, {"id": "animador:pc", "name": "El Animador", "state": "run", "task": "Blender"},
++                         {"id": "claude-x", "name": "Claude", "state": "run"}])
++        m.flujo_agentes([{"id": "animador:pc", "name": "El Animador", "state": "run", "task": "Remotion"}])
++        self.assertEqual([(e["who"], e["k"]) for e in m.FLUJO["ev"]], [("El Animador", "entra"), ("El Animador", "cambia"), ("Hermes", "sale")])
++
++    def test_post_y_freno(self):
++        m = self.m
++        r = m.flujo_post({"events": [{"who": "Claude · Mac", "kind": "edita", "text": "office.js", "lines": "a\nb", "file": "web/office.js"}]})
++        self.assertEqual(r["added"], 1); self.assertEqual(m.FLUJO["ev"][0]["lines"], ["a", "b"])
++        for i in range(200): m.flujo_post({"who": "bucle", "text": "x%d" % i})
++        self.assertEqual(len(self.ev(who="bucle")), 120)
++
++    def test_reinicio_devuelve_lo_ultimo(self):
++        m = self.m
++        for i in range(50): m.flujo_add("x", "a", "k", str(i))
++        self.assertEqual(len(m.flujo_since(9999)["ev"]), 30); self.assertEqual(m.flujo_since(45)["ev"][0]["text"], "45")
++
++    @unittest.skipUnless(shutil.which("git"), "sin git")
++    def test_repo_local_commits_y_ediciones(self):
++        m = self.m; d = os.path.join(self.tmp.name, "repo"); os.makedirs(d)
++        git(d, "init", "-q"); pathlib.Path(d, "a.py").write_text("print(1)\n"); git(d, "add", "-A"); git(d, "commit", "-qm", "base")
++        m.CFG = {"flujo": {"repos": [d]}}
++        m.c_flujo_local(); self.assertFalse(m.FLUJO["ev"])
++        pathlib.Path(d, "a.py").write_text("print(1)\nprint('nuevo')\n"); m.c_flujo_local()
++        e = self.ev(src="edita"); self.assertEqual(len(e), 1); self.assertEqual(e[0]["lines"], ["print('nuevo')"])
++        m.c_flujo_local(); self.assertEqual(len(self.ev(src="edita")), 1)                  # sin cambios, nada nuevo
++        pathlib.Path(d, "nuevo.py").write_text("def n():\n    pass\n"); m.c_flujo_local()
++        self.assertEqual(self.ev(k="crea")[0]["lines"], ["def n():", "    pass"])
++        git(d, "commit", "-qam", "Añade print"); m.c_flujo_local()
++        c = self.ev(src="git"); self.assertEqual(len(c), 1); self.assertEqual(c[0]["who"], "Claude"); self.assertEqual(c[0]["text"], "Añade print")
++        self.assertIn("▸ a.py", c[0]["lines"]); self.assertIn("print('nuevo')", c[0]["lines"])
++
++    @unittest.skipUnless(shutil.which("git"), "sin git")
++    def test_remoto_ramas_nuevas_sin_informes(self):
++        m = self.m; d = os.path.join(self.tmp.name, "orig"); os.makedirs(d)
++        git(d, "init", "-q", "-b", "main"); pathlib.Path(d, "x.js").write_text("let a = 1;\n"); git(d, "add", "-A"); git(d, "commit", "-qm", "base")
++        m.CFG = {"flujo": {"remotes": [{"name": "orig", "git": d, "skip": "-tmp$"}]}}
++        m.c_flujo_remoto(); self.assertFalse(m.FLUJO["ev"])
++        pathlib.Path(d, "x.js").write_text("let a = 1;\nlet b = 2;\n"); git(d, "commit", "-qam", "b")
++        pathlib.Path(d, "reports.json").write_text("[]"); git(d, "add", "-A"); git(d, "commit", "-qm", "Faro: informe")
++        git(d, "checkout", "-qb", "claude/rama"); pathlib.Path(d, "y.js").write_text("hola()\n"); git(d, "add", "-A"); git(d, "commit", "-qm", "rama nueva")
++        git(d, "checkout", "-qb", "promo-tmp"); pathlib.Path(d, "z").write_text("z\n"); git(d, "add", "-A"); git(d, "commit", "-qm", "promo")
++        m.c_flujo_remoto()
++        self.assertEqual(sorted(e["text"] for e in self.ev(src="git")), ["b", "rama nueva"])
++        self.assertEqual(self.ev(text="b")[0]["branch"], "main")
++
++    def test_parches_de_codex(self):
++        m = self.m; root = os.path.join(self.tmp.name, "codex"); os.makedirs(root); m.CFG = {"codex_sessions": root}
++        fp = os.path.join(root, "r.jsonl")
++        def linea(p): return json.dumps({"type": "response_item", "payload": {"type": "function_call", "name": "apply_patch", "arguments": json.dumps({"input": p})}})
++        open(fp, "w").write("{}\n" + linea("*** Begin Patch\n*** Update File: web/a.js\n@@\n-x\n+y = 2\n*** End Patch") + "\n")
++        m.c_flujo_codex(); self.assertFalse(m.FLUJO["ev"])                                  # lo de antes de arrancar no cuenta
++        open(fp, "a").write(linea("*** Begin Patch\n*** Add File: tools/b.py\n+def b():\n+    return 1\n*** End Patch") + "\n")
++        m.c_flujo_codex(); e = self.ev(src="codex")
++        self.assertEqual(len(e), 1); self.assertEqual(e[0]["lines"], ["▸ tools/b.py", "def b():", "    return 1"]); self.assertEqual(e[0]["b"], "gpt")
++
++if __name__ == "__main__": unittest.main()
+diff --git a/tools/faro-gancho.py b/tools/faro-gancho.py
+new file mode 100644
+index 0000000..26fb57f
+--- /dev/null
++++ b/tools/faro-gancho.py
+@@ -0,0 +1,63 @@
++#!/usr/bin/env python3
++"""Gancho de Claude Code (y de quien quiera) para el flujo de Faro (4.7.0): cada edición, orden o sesión sale al momento
++en el panel «Matrix» de la oficina. Nunca bloquea a quien lo llama: si Faro no contesta en 1,5 s, se calla y sigue.
++
++Claude Code (PC y Mac), en ~/.claude/settings.json:
++  "hooks": {
++    "PostToolUse":  [{"matcher": "Edit|Write|MultiEdit|NotebookEdit|Bash", "hooks": [{"type": "command", "command": "python3 ~/.faro/faro-gancho.py", "timeout": 5}]}],
++    "SessionStart": [{"hooks": [{"type": "command", "command": "python3 ~/.faro/faro-gancho.py", "timeout": 5}]}],
++    "Stop":         [{"hooks": [{"type": "command", "command": "python3 ~/.faro/faro-gancho.py", "timeout": 5}]}]
++  }
++Dónde está Faro: FARO_URL (por defecto http://127.0.0.1:8787; en el Mac, la dirección Tailscale del PC). FARO_TOKEN si hace falta.
++A mano (Hermes, scripts):  faro-gancho.py --who Hermes --kind edita --text "gta.py" < lineas.txt
++"""
++import json, os, re, socket, sys, urllib.request
++
++URL = os.environ.get("FARO_URL", "http://127.0.0.1:8787").rstrip("/") + "/api/flujo"
++PRIVADO = re.compile(r"(^|/)(\.env[^/]*|[^/]*(secret|credential|token|password|passwd)[^/]*|[^/]*\.(pem|key|p12|pfx|kdbx))$", re.I)
++HOST = {"darwin": "Mac", "linux": "PC"}.get(sys.platform, socket.gethostname().split(".")[0])
++
++def enviar(ev):
++    try:
++        req = urllib.request.Request(URL, data=json.dumps(ev, ensure_ascii=False).encode("utf-8"), method="POST",
++                                     headers={"Content-Type": "application/json", **({"X-Faro-Token": os.environ["FARO_TOKEN"]} if os.environ.get("FARO_TOKEN") else {})})
++        urllib.request.urlopen(req, timeout=1.5).read()
++    except Exception:
++        pass
++
++def lineas(txt, n=40):
++    return [l for l in str(txt or "").splitlines() if l.strip()][:n]
++
++def desde_claude(h):
++    who = "Claude · " + HOST; cwd = h.get("cwd") or os.getcwd(); proj = os.path.basename(cwd.rstrip("/")) or cwd
++    ev_name, tool, ti = h.get("hook_event_name"), h.get("tool_name") or "", h.get("tool_input") or {}
++    base = {"src": "gancho", "who": who, "brand": "claude", "project": proj}
++    if ev_name == "SessionStart": return {**base, "kind": "entra", "text": "sesión en " + proj}
++    if ev_name == "Stop": return {**base, "kind": "termina", "text": "turno acabado en " + proj}
++    fp = ti.get("file_path") or ti.get("notebook_path") or ""
++    rel = os.path.relpath(fp, cwd) if fp and fp.startswith(cwd) else fp
++    if tool in ("Edit", "Write", "MultiEdit", "NotebookEdit"):
++        if PRIVADO.search(fp): return {**base, "kind": "edita", "text": rel + " (privado: sin contenido)", "file": rel}
++        nuevo = ti.get("new_string") or ti.get("content") or ti.get("new_source") or "\n".join(e.get("new_string", "") for e in ti.get("edits") or [])
++        return {**base, "kind": "edita", "text": rel, "file": rel, "lines": lineas(nuevo)}
++    if tool == "Bash":
++        cmd = str(ti.get("command") or "")
++        return {**base, "kind": "ejecuta", "text": ti.get("description") or cmd.splitlines()[0][:120] if cmd else "orden", "lines": ["$ " + l for l in lineas(cmd, 6)]}
++    return None
++
++def main():
++    a = sys.argv[1:]
++    if "--who" in a:   # a mano
++        opt = {a[i][2:]: a[i + 1] for i in range(0, len(a) - 1, 2) if a[i].startswith("--")}
++        ls = lineas(sys.stdin.read()) if not sys.stdin.isatty() else []
++        enviar({"src": "gancho", "who": opt.get("who"), "kind": opt.get("kind", "trabaja"), "text": opt.get("text", ""), "file": opt.get("file"), "lines": ls})
++        return
++    try: h = json.loads(sys.stdin.read() or "{}")
++    except Exception: return
++    ev = desde_claude(h)
++    if ev: enviar(ev)
++
++if __name__ == "__main__":
++    try: main()
++    except Exception: pass
++    sys.exit(0)   # nunca frena a Claude Code
+diff --git a/web/flujo.js b/web/flujo.js
+new file mode 100644
+index 0000000..01b3f21
+--- /dev/null
++++ b/web/flujo.js
+@@ -0,0 +1,113 @@
++/* Faro · Flujo (4.7.0): el panel «Matrix» de la columna derecha (solo en horizontal: PC y Mac).
++   Datos reales de api/flujo: informes, mensajes, notas de la bóveda, quien entra o sale de la nave, commits, ediciones y
++   parches de Codex. La lluvia de fondo usa los caracteres del código que acaba de llegar; delante, el registro se teclea solo.
++   Sin actividad, la lluvia se calma. Con «reducir movimiento», solo el registro, sin animación. */
++"use strict";
++(() => {
++const box = document.getElementById("flujo"); if (!box) return;
++const C = box.querySelector("canvas"), X = C && C.getContext && C.getContext("2d"); if (!X) return;
++const WIDE = matchMedia("(min-aspect-ratio:1/1) and (min-width:700px)"), RM = matchMedia("(prefers-reduced-motion: reduce)");
++const BRAND = { claude: "#F29B7D", gpt: "#66D9CE", hermes: "#F2C078", strata: "#AA9DE8", nawe: "#E8DDC9", faro: "#7DD3FC", "": "#A6B9CB" };
++const VERB = { trabaja: "▶", termina: "✓", falla: "✗", avisa: "!", entra: "→", sale: "←", cambia: "↻", commit: "◆", edita: "✎", parchea: "✎", dice: "»",
++  lee: "·", escribe: "✎", crea: "+", borra: "−" };
++const CODE = "#8FDCAE", DIM = "rgba(143,220,174,", BG = "#0B1512";
++const KANA = "ｱｲｳｴｵｶｷｸｹｺｻｼｽｾｿﾀﾁﾂﾃﾄﾅﾆﾇﾈﾉﾊﾋﾌﾍﾎﾏﾐﾑﾒﾓﾔﾕﾖﾗﾘﾙﾚﾛﾜﾝ0123456789ABCDEF{}[]<>=+-*/;:";
++const F = { seq: 0, log: [], pend: [], pool: KANA, last: 0, cols: [], streams: [], W: 0, H: 0, dpr: 1, fs: 11, lh: 14, t: 0, n: 0, rain: null, rx: null, err: 0 };
++const hhmm = t => new Date(t * 1000).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
++const cnt = box.querySelector("#flujoN");
++
++function size() {
++  const r = C.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1), W = Math.max(1, Math.round(r.width)), H = Math.max(1, Math.round(r.height));
++  if (W === F.W && H === F.H && dpr === F.dpr) return;
++  F.W = W; F.H = H; F.dpr = dpr; C.width = W * dpr; C.height = H * dpr;
++  F.fs = W < 230 ? 10 : 11; F.lh = Math.round(F.fs * 1.3);
++  if (!F.rain) { F.rain = document.createElement("canvas"); F.rx = F.rain.getContext && F.rain.getContext("2d"); }
++  if (F.rx) { F.rain.width = W * dpr; F.rain.height = H * dpr; F.rx.setTransform(dpr, 0, 0, dpr, 0, 0); F.rx.fillStyle = BG; F.rx.fillRect(0, 0, W, H); }
++  const n = Math.max(4, Math.floor(W / (F.fs * .9)));
++  F.cols = Array.from({ length: n }, (_, i) => F.cols[i] || { y: Math.random() * H, v: .4 + Math.random() * .9 });
++}
++
++/* un evento → líneas del registro: cabecera (hora · quién · qué) y, debajo, el código que trae */
++function lines(e) {
++  const out = [{ c: BRAND[e.b] || BRAND[""], s: `${hhmm(e.t)} ${VERB[e.k] || "·"} ${e.who}${e.text ? " · " + e.text : ""}`, h: 1 }];
++  if (e.repo) out[0].s += `  [${e.repo}${e.branch ? "/" + e.branch : ""}${e.sha ? " " + e.sha : ""}]`;
++  for (const l of e.lines || []) out.push({ c: l.startsWith("▸ ") ? "#A6B9CB" : l.startsWith("» ") || l.startsWith("⇢ ") ? "#E8DDC9" : CODE, s: "  " + l });
++  return out;
++}
++function feed(ev, instant) {
++  for (const e of ev) {
++    const ls = lines(e); (instant ? F.log : F.pend).push(...ls.map(l => ({ ...l, n: instant ? l.s.length : 0 })));
++    if (e.lines && e.lines.length) { const code = e.lines.join(" ").replace(/\s+/g, ""); if (code.length > 20) F.pool = (code + F.pool).slice(0, 1200);
++      if (!RM.matches) for (const l of e.lines.slice(0, 3)) F.streams.push({ x: Math.floor(Math.random() * Math.max(1, F.cols.length)), y: -F.lh, s: l.replace(/\s+/g, " ").trim().slice(0, 40), v: 1.4 + Math.random() }); }
++    F.last = Math.max(F.last, Date.now()); F.n++;
++  }
++  const keep = Math.ceil(F.H / F.lh) + 40; if (F.log.length > keep) F.log.splice(0, F.log.length - keep);
++  if (F.pend.length > 400) { F.log.push(...F.pend.splice(0, F.pend.length - 200).map(l => ({ ...l, n: l.s.length }))); }
++  if (cnt) cnt.textContent = F.n ? String(F.n) : "";
++}
++
++async function pull() {
++  if (document.hidden || !WIDE.matches) return;
++  try {
++    const r = await fetch(`api/flujo?since=${F.seq}`, { cache: "no-store" }); if (!r.ok) throw Error(r.status);
++    const d = await r.json(), first = !F.seq;
++    if (d.seq < F.seq) F.seq = 0;                                     // Faro se reinició: se sigue desde lo que diga
++    if (d.ev && d.ev.length) { feed(d.ev, first); F.seq = d.ev[d.ev.length - 1].s; } else F.seq = d.seq || F.seq;
++    F.err = 0;
++  } catch (e) { if (!F.err++) F.pend.push({ c: "#FB8790", s: "— sin conexión con Faro —", n: 0, h: 1 }); }
++}
++
++/* lluvia (capa aparte con estela) + registro tecleado encima */
++function rainStep(dt) {
++  const R = F.rx; if (!R) return;
++  const idle = Date.now() - F.last > 60e3, fade = idle ? .06 : .1, sp = idle ? .45 : 1;
++  R.fillStyle = `rgba(11,21,18,${fade})`; R.fillRect(0, 0, F.W, F.H);
++  R.font = `${F.fs}px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace`; R.textBaseline = "top";
++  const cw = F.W / F.cols.length, pool = F.pool;
++  for (let i = 0; i < F.cols.length; i++) { const c = F.cols[i]; c.y += c.v * sp * dt / 80 * F.lh; const r = Math.floor(c.y / F.lh);
++    if (r !== c.r) { c.r = r; R.fillStyle = DIM + (idle ? .3 : .45) + ")"; R.fillText(pool[(Math.random() * pool.length) | 0], i * cw, r * F.lh); }
++    if (c.y > F.H + F.lh) { c.y = -Math.random() * F.H * .5; c.v = .4 + Math.random() * .9; } }
++  for (const s of F.streams) {                                        // el código recién llegado cae en vertical, más vivo
++    const k = Math.floor(s.y / F.lh); s.y += s.v * dt / 70 * F.lh;
++    if (k >= 0 && k < s.s.length) { R.fillStyle = "#D9FBE6"; R.fillText(s.s[k], s.x * cw, k * F.lh); if (k > 0) { R.fillStyle = CODE; R.fillText(s.s[k - 1], s.x * cw, (k - 1) * F.lh); } } }
++  F.streams = F.streams.filter(s => s.y / F.lh < s.s.length + 1 && s.y < F.H + F.lh).slice(-24);
++}
++function type(dt) {
++  if (!F.pend.length) return;
++  const per = Math.max(2, Math.round(dt * .06 * (1 + F.pend.length / 6)));   // con cola, teclea más deprisa
++  let cur = F.log[F.log.length - 1];
++  if (!cur || cur.n >= cur.s.length) { cur = F.pend.shift(); F.log.push(cur); }
++  cur.n = Math.min(cur.s.length, cur.n + (RM.matches ? cur.s.length : per));
++}
++function draw() {
++  const W = F.W, H = F.H; X.setTransform(F.dpr, 0, 0, F.dpr, 0, 0);
++  if (F.rain && !RM.matches) X.drawImage(F.rain, 0, 0, W, H); else { X.fillStyle = BG; X.fillRect(0, 0, W, H); }
++  const rows = Math.floor((H - 6) / F.lh), shown = F.log.slice(-rows), y0 = H - 4 - shown.length * F.lh;
++  X.font = `${F.fs}px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace`; X.textBaseline = "top";
++  const g = X.createLinearGradient(0, 0, 0, H); g.addColorStop(0, "rgba(11,21,18,0)"); g.addColorStop(.35, "rgba(11,21,18,.55)"); g.addColorStop(1, "rgba(11,21,18,.82)");
++  X.fillStyle = g; X.fillRect(0, Math.max(0, y0 - 8), W, H);
++  const maxc = Math.max(8, Math.floor((W - 8) / (F.fs * .6)));
++  shown.forEach((l, i) => { const s = l.s.slice(0, l.n), y = y0 + i * F.lh, a = Math.min(1, .35 + (i + 1) / shown.length);
++    X.globalAlpha = a; X.fillStyle = l.c; X.font = `${l.h ? 600 : 400} ${F.fs}px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace`;
++    X.fillText(s.length > maxc ? s.slice(0, maxc - 1) + "…" : s, 4, y);
++    if (l === F.log[F.log.length - 1] && l.n < l.s.length && Math.floor(F.t / 260) % 2) { X.fillStyle = "#D9FBE6"; X.fillRect(4 + Math.min(s.length, maxc) * F.fs * .6, y + 1, F.fs * .55, F.lh - 3); } });
++  X.globalAlpha = 1;
++  if (!F.log.length && !F.pend.length) { X.fillStyle = DIM + ".6)"; X.fillText("esperando actividad…", 4, H - 4 - F.lh); }
++}
++let prev = 0;
++function frame(t) {
++  requestAnimationFrame(frame);
++  if (document.hidden || !WIDE.matches) return;
++  const dt = Math.min(120, t - prev); if (dt < 1000 / 24) return;   // 24 fotogramas/s le sobran; la nave sigue a lo suyo
++  prev = t; F.t = t;
++  try { size(); if (!RM.matches) rainStep(dt); type(dt); draw(); } catch (e) { /* un fallo del panel no tumba la oficina */ }
++}
++box.addEventListener("click", () => {
++  const d = document.getElementById("dlg"), b = document.getElementById("dlgB"), tt = document.getElementById("dlgT"); if (!d || !b) return;
++  tt.textContent = "Flujo · lo último";
++  const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
++  b.innerHTML = `<pre class="flujo-pre">${[...F.log, ...F.pend].slice(-160).map(l => `<span style="color:${l.c}">${esc(l.s)}</span>`).join("\n")}</pre>`;
++  if (d.showModal) d.showModal(); else d.setAttribute("open", "");
++});
++pull(); setInterval(pull, 1500); requestAnimationFrame(frame);
++})();
+diff --git a/web/oficina.css b/web/oficina.css
+index 42baf0a..e1815a6 100644
+--- a/web/oficina.css
++++ b/web/oficina.css
+@@ -176,3 +176,16 @@ dialog .btn{margin-top:12px}
+   .mc2 .pct b{font-size:clamp(18px,2.6vh,26px)}.mc2 .pct small{font-size:10px}
+   .mc2 .ml{font-size:11px}.mc2 .mem{min-width:90px}.mc2 .mem i{height:5px}
+ }
++
++/* 4.7.0 · Flujo («Matrix»): en horizontal (PC y Mac) ocupa lo que queda de la columna izquierda, bajo los proyectos; en vertical no sale */
++#flujo{display:none}
++@media (min-aspect-ratio:1/1) and (min-width:700px){
++  body{grid-template-rows:calc(max(7dvh,52px) + var(--sat)) minmax(0,max-content) minmax(0,1fr) minmax(84px,11dvh);
++    grid-template-areas:"hdr hdr hdr hdr hdr hdr hdr" ". proj . stage . side ." ". flujo . stage . side ." "tele tele tele tele tele tele tele"}
++  #proj{max-height:42dvh}
++  #flujo{grid-area:flujo;display:flex;flex-direction:column;min-height:0;margin:4px 0;padding:8px 8px 6px;background:#0B1512;border-color:#1E3A2E;cursor:pointer;overflow:hidden}
++  #flujo h3{display:flex;align-items:center;gap:6px;margin-bottom:4px}
++  #flujo h3 small{margin-left:auto;font:600 10px var(--ui);color:var(--silver)}
++  #flujo canvas{flex:1 1 0;min-height:0;width:100%;display:block;border-radius:6px}
++}
++.flujo-pre{margin:0;max-height:60vh;overflow:auto;font:11px/1.35 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre-wrap;background:#0B1512;padding:8px;border-radius:6px}
+diff --git a/web/oficina.html b/web/oficina.html
+index bbd94db..2e42e3f 100644
+--- a/web/oficina.html
++++ b/web/oficina.html
+@@ -4,7 +4,7 @@
+ <meta name="theme-color" content="#080F1B">
+ <title>Faro · La oficina</title>
+ <link rel="icon" href="icon.svg">
+-<link rel="stylesheet" href="oficina.css?v=434">
++<link rel="stylesheet" href="oficina.css?v=470">
+ </head><body>
+ <header id="hdr">
+   <a class="btn" href="/" aria-label="Volver a Faro">← Faro</a>
+@@ -25,6 +25,7 @@
+ </main>
+ <section id="proj" aria-label="Proyectos en marcha"></section>
+ <aside id="side" aria-label="Strata, GTA VI y voz"></aside>
++<section id="flujo" class="panel" role="button" tabindex="0" aria-label="Flujo en directo: lo que hacen los agentes y el código (abre el registro)"><h3><span class="dot run"></span> Flujo <small id="flujoN"></small></h3><canvas aria-hidden="true"></canvas></section>
+ <footer id="tele" aria-label="Temperatura y esfuerzo de las máquinas"></footer>
+ <dialog id="dlg" aria-labelledby="dlgT"><form method="dialog"><h2 id="dlgT"></h2><div id="dlgB"></div><button class="btn" value="x">Cerrar</button></form></dialog>
+ <script src="nave-atlas.js?v=3"></script>
+@@ -33,5 +34,6 @@
+ <script src="sprites-anim.js?v=1"></script>
+ <script src="voz-estado.js?v=1"></script>
+ <script src="sprites-modelador3d.js?v=1"></script>
+-<script src="oficina.js?v=469"></script>
++<script src="oficina.js?v=470"></script>
++<script src="flujo.js?v=1"></script>
+ </body></html>
+diff --git a/web/oficina.js b/web/oficina.js
+index 28190d4..e2bc348 100644
+--- a/web/oficina.js
++++ b/web/oficina.js
+@@ -301,7 +301,7 @@ document.addEventListener("click", e => {
+   if (b.dataset.strata) { const s = strataInfo(); openDlg("Strata · informe directo", `<div class="row"><span>Modelo</span><b>${esc(s.model)}</b></div><div class="row"><span>Lectura / escritura</span><b>${esc(s.rw)}</b></div><div class="row"><span>Temperatura GPU</span><b>${s.temp != null ? Math.round(s.temp) + " °C" : "–"}</b></div><div class="row"><span>Estado</span><b>${s.on ? (s.busy ? "trabajando" : "en espera") : "apagado"}</b></div><div class="row"><span>Actualizado</span><b>${esc(rel(s.at))}</b></div>`); return; }
+   if (b.dataset.voz) { openDlg("Voz", `<div class="row"><span>Estado</span><b>${esc(voiceTraining() || "en reposo")}</b></div><div class="row"><span>Audios hoy</span><b>${S.voz.today ?? "–"}</b></div><div class="row"><span>Último</span><b>${esc(rel(S.voz.last))}</b></div>`); }
+ });
+-document.addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === " ") && e.target.matches("[data-strata],[data-voz]") && e.target.tagName !== "BUTTON") { e.preventDefault(); e.target.click(); } });
++document.addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === " ") && e.target.matches("[data-strata],[data-voz],#flujo") && e.target.tagName !== "BUTTON") { e.preventDefault(); e.target.click(); } });
+ $("#prevPage").addEventListener("click", () => { if (page) { page--; renderHud(); syncActors(); wake(); } });
+ $("#nextPage").addEventListener("click", () => { if (page + 1 < Math.ceil(S.agents.length / cap())) { page++; renderHud(); syncActors(); wake(); } });
+ 
+-- 
+2.43.0
+
