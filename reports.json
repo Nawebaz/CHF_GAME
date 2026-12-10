@@ -2097,5 +2097,26 @@
    "text": "Publicación verificada",
    "at": "2026-12-09T14:41:58+01:00"
   }
+ },
+ {
+  "id": "claude-faro-flujo",
+  "kind": "agent",
+  "cloud": true,
+  "name": "Claude · Faro · flujo",
+  "state": "run",
+  "task": "Panel Flujo (Matrix) y actividad en directo",
+  "project": "Faro",
+  "action": "code",
+  "pct": 90.0,
+  "expect": 1800,
+  "brand": "claude",
+  "ttl": 3600,
+  "src_at": "2026-12-10T09:39:07+00:00",
+  "at": "2026-12-10T09:39:07+00:00",
+  "say": {
+   "to": "Nawe",
+   "text": "Parche 4.7.0 listo; preparo el encargo para Hermes",
+   "at": "2026-12-10T09:39:07+00:00"
+  }
  }
 ]
