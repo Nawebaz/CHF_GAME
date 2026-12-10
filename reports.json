@@ -2132,5 +2132,21 @@
   "ttl": 3600,
   "src_at": "2026-12-10T09:59:05+00:00",
   "at": "2026-12-10T09:59:05+00:00"
+ },
+ {
+  "id": "claude-faro-handoff",
+  "kind": "agent",
+  "cloud": true,
+  "name": "Claude · Faro · handoff y Hermes Mac",
+  "state": "run",
+  "task": "contrato de handoff e integración de Hermes · Mac",
+  "project": "Faro",
+  "action": "code",
+  "step": "parche 4.8 entregado; falta instalar en el Mac",
+  "pct": 80.0,
+  "brand": "claude",
+  "ttl": 3600,
+  "src_at": "2026-12-10T10:02:27+00:00",
+  "at": "2026-12-10T10:02:27+00:00"
  }
 ]
