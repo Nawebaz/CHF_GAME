@@ -1,0 +1,130 @@
+From e090eabae7a2f35e6490fd6e2c4ad8f7bd8a87ee Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 10 Dec 2026 10:11:18 +0000
+Subject: [PATCH] Faro 4.8.2: puente del actualizador al repositorio privado
+
+---
+ RELEASE-NOTES.md             |  5 +++++
+ VERSION                      |  2 +-
+ faro.py                      | 22 +++++++++++++++++++---
+ tests/test_update_privado.py | 34 ++++++++++++++++++++++++++++++++++
+ 4 files changed, 59 insertions(+), 4 deletions(-)
+ create mode 100644 tests/test_update_privado.py
+
+diff --git a/RELEASE-NOTES.md b/RELEASE-NOTES.md
+index df8dd9a..181d995 100644
+--- a/RELEASE-NOTES.md
++++ b/RELEASE-NOTES.md
+@@ -1,5 +1,10 @@
+ ## 2026.12.03-estelar-v4.6.8 (auditoría)
+ 
++## 2026.12.10-estelar-v4.8.2 · Puente del actualizador al repositorio privado
++
++- El actualizador sabe leer las releases de un repositorio privado: con `update.repo` y `update.token_file` descarga VERSION.json, el paquete y la firma por la API de contenidos de GitHub con token (`_release_get`, usado por `_self_update` y `verify_release`). La firma se sigue comprobando igual.
++- Sin token, todo sigue como antes (buzón público). Es la versión puente: se publica todavía por el canal público para que el PC aprenda a leer del privado.
++
+ ## 2026.12.10-estelar-v4.8.1 · El tempo de Obsidian en la bóveda
+ 
+ - La bóveda se despliega más despacio, como en Obsidian (Nawe, con foto: Obsidian seguía moviéndose cuando Faro ya estaba quieto).
+diff --git a/VERSION b/VERSION
+index 5ec3b38..dd138e9 100644
+--- a/VERSION
++++ b/VERSION
+@@ -1 +1 @@
+-2026.12.10-estelar-v4.8.1
++2026.12.10-estelar-v4.8.2
+diff --git a/faro.py b/faro.py
+index 78ae46c..27fb73b 100644
+--- a/faro.py
++++ b/faro.py
+@@ -3314,6 +3314,22 @@ UPD = {"checked": None, "latest": None, "error": jload("update-error.json", {}).
+ 
+ UPDATE_LOCK = threading.Lock()
+ 
++def _release_get(c, base, name, timeout=15, headers=None):
++    """Descarga un archivo de la release. Con update.repo y update.token_file legibles, del repositorio privado
++    (API de contenidos, token en cabecera, nunca en la URL ni en el registro); si no, de update.url como siempre."""
++    repo, tf = c.get("repo"), c.get("token_file")
++    if repo and tf:
++        tf = os.path.expanduser(tf)
++        tf = tf if os.path.isabs(tf) else os.path.join(ROOT, tf)
++        if os.path.isfile(tf):
++            tok = open(tf, encoding="utf-8").read().strip()
++            path = c.get("path", "release/").strip("/")
++            url = "https://api.github.com/repos/%s/contents/%s?ref=%s&t=%d" % (repo, (path + "/" if path else "") + name, c.get("ref", "main"), time.time())
++            h = {"Authorization": "Bearer " + tok, "Accept": "application/vnd.github.raw", "X-GitHub-Api-Version": "2022-11-28"}
++            h.update(headers or {})
++            return http(url, headers=h, timeout=timeout)
++    return http(base + name + "?t=%d" % time.time(), headers=headers, timeout=timeout)
++
+ def verify_release(blob, base, config):
+     """Firma SSH opcional: identidad faro-release, namespace faro-release.
+     pubkey es una ruta a la clave pública elegida por el propietario.
+@@ -3327,7 +3343,7 @@ def verify_release(blob, base, config):
+     with open(keypath, encoding="utf-8") as f: key = f.read().strip()
+     if "\n" in key or not key.startswith(("ssh-", "ecdsa-", "sk-ssh-", "sk-ecdsa-")):
+         raise RuntimeError("clave pública de actualización no válida")
+-    sig = http(base + "faro-release.tar.gz.sig?t=%d" % time.time(), timeout=15)
++    sig = _release_get(config, base, "faro-release.tar.gz.sig", timeout=15)
+     with tempfile.TemporaryDirectory(prefix="faro-signature-") as td:
+         allowed, signature = os.path.join(td, "allowed_signers"), os.path.join(td, "release.sig")
+         with open(allowed, "w", encoding="utf-8") as f: f.write("faro-release " + key + "\n")
+@@ -3387,13 +3403,13 @@ def _self_update(force=False, pin=None):
+     c = CFG.get("update") or {}
+     if not c.get("enabled", True) and not force: return None
+     base = c.get("url", "https://raw.githubusercontent.com/Nawebaz/CHF_GAME/faro-buzon/release/")
+-    meta = json.loads(http(base + "VERSION.json?t=%d" % time.time(), headers={"Cache-Control": "no-cache"}, timeout=15))
++    meta = json.loads(_release_get(c, base, "VERSION.json", timeout=15, headers={"Cache-Control": "no-cache"}))
+     UPD["checked"], UPD["latest"] = iso(now()), meta.get("version")
+     if pinned and (meta.get("version") != pin["version"] or meta.get("sha256") != pin["sha256"]):
+         raise RuntimeError("la release publicada no es la pedida (versión o SHA-256 distintos): no instalo")
+     if meta.get("version") == VERSION: return {"updated": False, "version": VERSION}
+     if meta.get("file") != "faro-release.tar.gz": raise RuntimeError("nombre de paquete no válido")
+-    blob = http(base + meta["file"] + "?t=%d" % time.time(), timeout=60)
++    blob = _release_get(c, base, meta["file"], timeout=60)
+     if hashlib.sha256(blob).hexdigest() != meta.get("sha256"): raise RuntimeError("sha256 de descarga no válido")
+     verify_release(blob, base, c)
+     with tempfile.TemporaryDirectory(prefix="faro-upd-") as tmp:
+diff --git a/tests/test_update_privado.py b/tests/test_update_privado.py
+new file mode 100644
+index 0000000..7094601
+--- /dev/null
++++ b/tests/test_update_privado.py
+@@ -0,0 +1,34 @@
++import os, tempfile, unittest
++from unittest import mock
++import test_real_activity
++
++
++class UpdatePrivado(unittest.TestCase):
++    setUp = test_real_activity.RealActivity.setUp
++
++    def test_con_repo_y_token_lee_del_privado_con_cabecera(self):
++        m = self.m
++        tf = os.path.join(tempfile.mkdtemp(), "tok.txt")
++        with open(tf, "w") as f: f.write("secreto\n")
++        seen = {}
++        def fake(url, headers=None, timeout=20, **k):
++            seen["url"], seen["h"] = url, headers or {}
++            return b"{}"
++        with mock.patch.object(m, "http", side_effect=fake):
++            m._release_get({"repo": "Nawebaz/faro", "token_file": tf}, "https://publico/", "VERSION.json")
++        self.assertTrue(seen["url"].startswith("https://api.github.com/repos/Nawebaz/faro/contents/release/VERSION.json?ref=main"))
++        self.assertEqual(seen["h"]["Authorization"], "Bearer secreto")
++        self.assertNotIn("secreto", seen["url"])
++
++    def test_sin_token_sigue_en_la_url_publica(self):
++        m = self.m
++        seen = {}
++        def fake(url, headers=None, timeout=20, **k):
++            seen["url"] = url; return b"{}"
++        with mock.patch.object(m, "http", side_effect=fake):
++            m._release_get({"repo": "Nawebaz/faro", "token_file": "/no/existe"}, "https://publico/", "VERSION.json")
++        self.assertTrue(seen["url"].startswith("https://publico/VERSION.json?t="))
++
++
++if __name__ == "__main__":
++    unittest.main()
+-- 
+2.43.0
+
