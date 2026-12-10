@@ -1,0 +1,75 @@
+From bba3a285e6e808a325a5c09f706b015208b42e95 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 10 Dec 2026 09:57:26 +0000
+Subject: [PATCH] Faro 4.7.1: el flujo no repite informes viejos al arrancar
+
+---
+ RELEASE-NOTES.md    |  1 +
+ faro.py             |  4 +++-
+ tests/test_flujo.py | 11 +++++++++--
+ 3 files changed, 13 insertions(+), 3 deletions(-)
+
+diff --git a/RELEASE-NOTES.md b/RELEASE-NOTES.md
+index 8f93d00..ade5ec6 100644
+--- a/RELEASE-NOTES.md
++++ b/RELEASE-NOTES.md
+@@ -4,6 +4,7 @@
+ 
+ - El panel Flujo es ahora una ventana de Terminal del Mac (semáforo rojo, ámbar y verde; título «flujo — zsh — faro») con los materiales de la nave: cristal azul noche, filo cian y brillo suave. Lluvia en cian, no en verde.
+ - El código sale con colores por tipo, como en el Terminal: palabras clave en rosa, cadenas en coral, números y colores en amarillo, comentarios en gris, funciones en cian, tipos en verde agua y archivos en violeta.
++- Al reiniciar Faro, el flujo ya no se llena de informes viejos del buzón: los de hace más de 30 minutos no salen.
+ - Cada evento empieza como un prompt: «➜ hora quién verbo qué». Las órdenes salen con «$» en verde. El registro grande (al tocar el panel) conserva los colores.
+ 
+ ## 2026.12.10-estelar-v4.7.0 · Flujo («Matrix»)
+diff --git a/faro.py b/faro.py
+index e4f30a6..e9b8f62 100644
+--- a/faro.py
++++ b/faro.py
+@@ -3068,7 +3068,7 @@ def c_github_activity():
+ # repositorios vigilados (locales y remotos), ediciones sin confirmar en esos repositorios, parches de Codex en el PC y
+ # lo que manden los ganchos de Claude Code (POST /api/flujo). Todo queda en memoria: 600 eventos, sin escribir a disco.
+ FLUJO = {"ev": [], "seq": 0, "ag": None, "git": {}, "loc": {}, "codex": set(), "rate": {}}
+-FLUJO_MAX, FLUJO_LINES, FLUJO_COLS = 600, 40, 140
++FLUJO_MAX, FLUJO_LINES, FLUJO_COLS, FLUJO_VIEJO = 600, 40, 140, 1800
+ _FLUJO_SECRET = re.compile(r"(gh[pousr]_[A-Za-z0-9]{20,}|github_pat_\w{20,}|sk-[A-Za-z0-9_-]{16,}|xox[abp]-[\w-]{10,}|AKIA[0-9A-Z]{16}|"
+                            r"(?i:(?:pass(?:word)?|passwd|secret|token|api[_-]?key|app_password)\s*[\"']?\s*[:=]\s*)[\"']?[^\s\"',;]{4,})")
+ FLUJO_WHO = [(r"claude|anthropic", "claude"), (r"codex|openai|chatgpt|\bgpt\b", "gpt"), (r"hermes", "hermes"), (r"strata|ollama|nemo", "strata"),
+@@ -3125,6 +3125,8 @@ def flujo_post(body):
+ _FLUJO_ST = {"run": "trabaja", "ok": "termina", "bad": "falla", "warn": "avisa", "off": "para"}
+ def flujo_informe(prev, r, body):
+     """Cada informe que trae algo nuevo (estado, tarea, paso, avance o un mensaje) sale en el flujo."""
++    st = parse_iso(body.get("src_at") or body.get("at") or "")
++    if st and (now() - st).total_seconds() > FLUJO_VIEJO: return   # 4.7.1: al arrancar vuelven a entrar informes viejos del buzón; no son actividad
+     who = r.get("name") or r.get("agent") or r.get("id")
+     ch = [k for k in ("state", "task", "step", "action") if r.get(k) and r.get(k) != prev.get(k)]
+     pct_ch = isinstance(r.get("pct"), (int, float)) and r.get("pct") != prev.get("pct")
+diff --git a/tests/test_flujo.py b/tests/test_flujo.py
+index 687b9aa..082a7e8 100644
+--- a/tests/test_flujo.py
++++ b/tests/test_flujo.py
+@@ -31,13 +31,20 @@ class Flujo(unittest.TestCase):
+ 
+     def test_informe_sale_una_vez(self):
+         m = self.m
+-        r = {"id": "claude-faro-flujo", "name": "Claude · Faro · flujo", "state": "run", "task": "Panel Matrix", "action": "code", "src_at": "2026-12-10T10:00:00+01:00", "say": "Empiezo"}
++        r = {"id": "claude-faro-flujo", "name": "Claude · Faro · flujo", "state": "run", "task": "Panel Matrix", "action": "code", "src_at": m.iso(m.now() - m.dt.timedelta(minutes=5)), "say": "Empiezo"}
+         m.report(dict(r)); m.report(dict(r))                 # el buzón reenvía el mismo informe
+         e = self.ev(src="informe"); self.assertEqual(len(e), 1)
+         self.assertEqual(e[0]["k"], "trabaja"); self.assertIn("Panel Matrix", e[0]["text"]); self.assertIn("» Empiezo", e[0]["lines"])
+-        m.report({**r, "state": "ok", "pct": 100, "src_at": "2026-12-10T10:30:00+01:00"})
++        m.report({**r, "state": "ok", "pct": 100, "src_at": m.iso(m.now())})
+         self.assertEqual([x["k"] for x in self.ev(src="informe")], ["trabaja", "termina"])
+ 
++    def test_informes_viejos_no_salen_al_arrancar(self):
++        m = self.m; viejo = (m.now() - m.dt.timedelta(hours=3)).isoformat(timespec="seconds")
++        m.report({"id": "claude-boveda", "name": "Claude · Bóveda", "state": "ok", "task": "Faro v2.34", "src_at": viejo, "at": viejo})
++        self.assertFalse(self.ev(src="informe"))
++        m.report({"id": "claude-nuevo", "name": "Claude · Nuevo", "state": "run", "task": "x"})
++        self.assertEqual(len(self.ev(src="informe")), 1)
++
+     def test_nave_entra_y_sale_sin_duplicar_informes(self):
+         m = self.m
+         m.flujo_agentes([{"id": "live:hermes", "name": "Hermes", "state": "run", "task": "cron"}]); self.assertFalse(m.FLUJO["ev"])   # arranque
+-- 
+2.43.0
+
