@@ -1,0 +1,220 @@
+From 6cf93e7197482cdb39917adab28bcdfcbd06fed2 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 10 Dec 2026 09:54:23 +0000
+Subject: [PATCH] =?UTF-8?q?Faro=204.7.1:=20Flujo=20como=20el=20Terminal=20?=
+ =?UTF-8?q?del=20Mac,=20con=20la=20paleta=20de=20la=20nave=20y=20resaltado?=
+ =?UTF-8?q?=20de=20c=C3=B3digo?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+---
+ RELEASE-NOTES.md |  6 +++++
+ VERSION          |  2 +-
+ web/flujo.js     | 63 +++++++++++++++++++++++++++++++++---------------
+ web/oficina.css  | 17 +++++++++----
+ web/oficina.html |  6 ++---
+ 5 files changed, 66 insertions(+), 28 deletions(-)
+
+diff --git a/RELEASE-NOTES.md b/RELEASE-NOTES.md
+index 0fe7b81..8f93d00 100644
+--- a/RELEASE-NOTES.md
++++ b/RELEASE-NOTES.md
+@@ -1,5 +1,11 @@
+ ## 2026.12.03-estelar-v4.6.8 (auditoría)
+ 
++## 2026.12.10-estelar-v4.7.1 · Flujo como el Terminal del Mac
++
++- El panel Flujo es ahora una ventana de Terminal del Mac (semáforo rojo, ámbar y verde; título «flujo — zsh — faro») con los materiales de la nave: cristal azul noche, filo cian y brillo suave. Lluvia en cian, no en verde.
++- El código sale con colores por tipo, como en el Terminal: palabras clave en rosa, cadenas en coral, números y colores en amarillo, comentarios en gris, funciones en cian, tipos en verde agua y archivos en violeta.
++- Cada evento empieza como un prompt: «➜ hora quién verbo qué». Las órdenes salen con «$» en verde. El registro grande (al tocar el panel) conserva los colores.
++
+ ## 2026.12.10-estelar-v4.7.0 · Flujo («Matrix»)
+ 
+ - Panel nuevo «Flujo» en la oficina horizontal (PC y Mac), en la columna izquierda bajo los proyectos. En vertical (iPhone) no sale.
+diff --git a/VERSION b/VERSION
+index 35d508c..110763d 100644
+--- a/VERSION
++++ b/VERSION
+@@ -1 +1 @@
+-2026.12.10-estelar-v4.7.0
++2026.12.10-estelar-v4.7.1
+diff --git a/web/flujo.js b/web/flujo.js
+index 01b3f21..b547304 100644
+--- a/web/flujo.js
++++ b/web/flujo.js
+@@ -1,4 +1,6 @@
+-/* Faro · Flujo (4.7.0): el panel «Matrix» de la columna derecha (solo en horizontal: PC y Mac).
++/* Faro · Flujo (4.7.0–4.7.1): el panel «Matrix» de la columna izquierda (solo en horizontal: PC y Mac).
++   4.7.1: ventana de terminal del Mac (semáforo, título) con la paleta de la nave (azul noche, cian) y el código con colores
++   por tipo de palabra, como en el Terminal: palabras clave, cadenas, números, comentarios, funciones y tipos.
+    Datos reales de api/flujo: informes, mensajes, notas de la bóveda, quien entra o sale de la nave, commits, ediciones y
+    parches de Codex. La lluvia de fondo usa los caracteres del código que acaba de llegar; delante, el registro se teclea solo.
+    Sin actividad, la lluvia se calma. Con «reducir movimiento», solo el registro, sin animación. */
+@@ -10,7 +12,23 @@ const WIDE = matchMedia("(min-aspect-ratio:1/1) and (min-width:700px)"), RM = ma
+ const BRAND = { claude: "#F29B7D", gpt: "#66D9CE", hermes: "#F2C078", strata: "#AA9DE8", nawe: "#E8DDC9", faro: "#7DD3FC", "": "#A6B9CB" };
+ const VERB = { trabaja: "▶", termina: "✓", falla: "✗", avisa: "!", entra: "→", sale: "←", cambia: "↻", commit: "◆", edita: "✎", parchea: "✎", dice: "»",
+   lee: "·", escribe: "✎", crea: "+", borra: "−" };
+-const CODE = "#8FDCAE", DIM = "rgba(143,220,174,", BG = "#0B1512";
++const CODE = "#E8F3FF", DIM = "rgba(125,211,252,", BG = "#070E1A";
++/* resaltado tipo Terminal/Xcode oscuro, afinado a la nave */
++const SY = { kw: "#FF7AB2", str: "#FF8170", num: "#D9C97C", com: "#7F8C98", fn: "#67E8F9", ty: "#ACF2E4", pun: "#A6B9CB", txt: "#E8F3FF",
++  file: "#B281EB", ok: "#6DD6A0", time: "#7F8C98", verb: "#7DD3FC", tag: "#8B9AC8" };
++const KW = new Set(("def return if elif else for while const let var function class import from export async await try catch except finally in of new " +
++  "true false True False None null undefined this self with as pass yield lambda raise throw break continue switch case default typeof instanceof " +
++  "and or not is del global nonlocal static public private void int str float bool dict list set echo fi then do done local sudo cd git").split(" "));
++const TOK = /(\/\/.*$|\/\*.*?(?:\*\/|$)|(?:^|(?<=\s))#(?=[\s!]|$).*$|<!--.*?(?:-->|$))|("(?:[^"\\]|\\.)*"?|'(?:[^'\\]|\\.)*'?|`(?:[^`\\]|\\.)*`?)|(\b\d[\d_.]*(?:e[+-]?\d+)?[a-z%]*\b|#[0-9a-fA-F]{3,8}\b)|([A-Za-z_$][\w$]*)(?=\s*\()|([A-Za-z_$][\w$]*)|([{}()[\];,.:=<>+\-*/%!&|?^~@]+)/g;
++function hl(src) {   // una línea de código → [[texto, color], …]
++  const out = []; let last = 0, m; TOK.lastIndex = 0;
++  while ((m = TOK.exec(src))) { if (m[0] === "") { TOK.lastIndex++; continue; }
++    if (m.index > last) out.push([src.slice(last, m.index), SY.txt]);
++    const c = m[1] ? SY.com : m[2] ? SY.str : m[3] ? SY.num : m[4] ? (KW.has(m[4]) ? SY.kw : SY.fn) : m[5] ? (KW.has(m[5]) ? SY.kw : /^[A-Z][a-z]/.test(m[5]) ? SY.ty : SY.txt) : SY.pun;
++    out.push([m[0], c]); last = m.index + m[0].length; }
++  if (last < src.length) out.push([src.slice(last), SY.txt]);
++  return out;
++}
+ const KANA = "ｱｲｳｴｵｶｷｸｹｺｻｼｽｾｿﾀﾁﾂﾃﾄﾅﾆﾇﾈﾉﾊﾋﾌﾍﾎﾏﾐﾑﾒﾓﾔﾕﾖﾗﾘﾙﾚﾛﾜﾝ0123456789ABCDEF{}[]<>=+-*/;:";
+ const F = { seq: 0, log: [], pend: [], pool: KANA, last: 0, cols: [], streams: [], W: 0, H: 0, dpr: 1, fs: 11, lh: 14, t: 0, n: 0, rain: null, rx: null, err: 0 };
+ const hhmm = t => new Date(t * 1000).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+@@ -29,9 +47,13 @@ function size() {
+ 
+ /* un evento → líneas del registro: cabecera (hora · quién · qué) y, debajo, el código que trae */
+ function lines(e) {
+-  const out = [{ c: BRAND[e.b] || BRAND[""], s: `${hhmm(e.t)} ${VERB[e.k] || "·"} ${e.who}${e.text ? " · " + e.text : ""}`, h: 1 }];
+-  if (e.repo) out[0].s += `  [${e.repo}${e.branch ? "/" + e.branch : ""}${e.sha ? " " + e.sha : ""}]`;
+-  for (const l of e.lines || []) out.push({ c: l.startsWith("▸ ") ? "#A6B9CB" : l.startsWith("» ") || l.startsWith("⇢ ") ? "#E8DDC9" : CODE, s: "  " + l });
++  const seg = [["➜ ", SY.ok], [hhmm(e.t) + " ", SY.time], [e.who, BRAND[e.b] || BRAND[""], 1], [" " + (VERB[e.k] || "·") + " " + (e.k || "") + " ", SY.verb]];
++  if (e.text) seg.push([e.text, SY.txt]);
++  if (e.repo) seg.push([`  (${e.repo}${e.branch ? "/" + e.branch : ""}${e.sha ? " " + e.sha : ""})`, SY.tag]);
++  const out = [{ seg, h: 1 }];
++  for (const l of e.lines || []) out.push({ seg: l.startsWith("▸ ") ? [["  ", SY.txt], [l, SY.file]] : l.startsWith("» ") || l.startsWith("⇢ ") ? [["  ", SY.txt], [l, "#E8DDC9"]]
++    : l.startsWith("$ ") ? [["  ", SY.txt], ["$ ", SY.ok], ...hl(l.slice(2))] : [["  ", SY.txt], ...hl(l)] });
++  for (const l of out) l.s = l.seg.map(x => x[0]).join("");
+   return out;
+ }
+ function feed(ev, instant) {
+@@ -54,22 +76,22 @@ async function pull() {
+     if (d.seq < F.seq) F.seq = 0;                                     // Faro se reinició: se sigue desde lo que diga
+     if (d.ev && d.ev.length) { feed(d.ev, first); F.seq = d.ev[d.ev.length - 1].s; } else F.seq = d.seq || F.seq;
+     F.err = 0;
+-  } catch (e) { if (!F.err++) F.pend.push({ c: "#FB8790", s: "— sin conexión con Faro —", n: 0, h: 1 }); }
++  } catch (e) { if (!F.err++) F.pend.push({ seg: [["✗ sin conexión con Faro", "#FB8790"]], s: "✗ sin conexión con Faro", n: 0, h: 1 }); }
+ }
+ 
+ /* lluvia (capa aparte con estela) + registro tecleado encima */
+ function rainStep(dt) {
+   const R = F.rx; if (!R) return;
+   const idle = Date.now() - F.last > 60e3, fade = idle ? .06 : .1, sp = idle ? .45 : 1;
+-  R.fillStyle = `rgba(11,21,18,${fade})`; R.fillRect(0, 0, F.W, F.H);
++  R.fillStyle = `rgba(7,14,26,${fade})`; R.fillRect(0, 0, F.W, F.H);
+   R.font = `${F.fs}px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace`; R.textBaseline = "top";
+   const cw = F.W / F.cols.length, pool = F.pool;
+   for (let i = 0; i < F.cols.length; i++) { const c = F.cols[i]; c.y += c.v * sp * dt / 80 * F.lh; const r = Math.floor(c.y / F.lh);
+-    if (r !== c.r) { c.r = r; R.fillStyle = DIM + (idle ? .3 : .45) + ")"; R.fillText(pool[(Math.random() * pool.length) | 0], i * cw, r * F.lh); }
++    if (r !== c.r) { c.r = r; R.fillStyle = DIM + (idle ? .22 : .34) + ")"; R.fillText(pool[(Math.random() * pool.length) | 0], i * cw, r * F.lh); }
+     if (c.y > F.H + F.lh) { c.y = -Math.random() * F.H * .5; c.v = .4 + Math.random() * .9; } }
+   for (const s of F.streams) {                                        // el código recién llegado cae en vertical, más vivo
+     const k = Math.floor(s.y / F.lh); s.y += s.v * dt / 70 * F.lh;
+-    if (k >= 0 && k < s.s.length) { R.fillStyle = "#D9FBE6"; R.fillText(s.s[k], s.x * cw, k * F.lh); if (k > 0) { R.fillStyle = CODE; R.fillText(s.s[k - 1], s.x * cw, (k - 1) * F.lh); } } }
++    if (k >= 0 && k < s.s.length) { R.fillStyle = "#E0F7FF"; R.fillText(s.s[k], s.x * cw, k * F.lh); if (k > 0) { R.fillStyle = "#7DD3FC"; R.fillText(s.s[k - 1], s.x * cw, (k - 1) * F.lh); } } }
+   F.streams = F.streams.filter(s => s.y / F.lh < s.s.length + 1 && s.y < F.H + F.lh).slice(-24);
+ }
+ function type(dt) {
+@@ -83,16 +105,19 @@ function draw() {
+   const W = F.W, H = F.H; X.setTransform(F.dpr, 0, 0, F.dpr, 0, 0);
+   if (F.rain && !RM.matches) X.drawImage(F.rain, 0, 0, W, H); else { X.fillStyle = BG; X.fillRect(0, 0, W, H); }
+   const rows = Math.floor((H - 6) / F.lh), shown = F.log.slice(-rows), y0 = H - 4 - shown.length * F.lh;
+-  X.font = `${F.fs}px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace`; X.textBaseline = "top";
+-  const g = X.createLinearGradient(0, 0, 0, H); g.addColorStop(0, "rgba(11,21,18,0)"); g.addColorStop(.35, "rgba(11,21,18,.55)"); g.addColorStop(1, "rgba(11,21,18,.82)");
++  const FONT = w => `${w} ${F.fs}px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace`;
++  X.font = FONT(400); X.textBaseline = "top"; const cw = X.measureText("M").width || F.fs * .6;
++  const g = X.createLinearGradient(0, 0, 0, H); g.addColorStop(0, "rgba(7,14,26,0)"); g.addColorStop(.35, "rgba(7,14,26,.6)"); g.addColorStop(1, "rgba(7,14,26,.86)");
+   X.fillStyle = g; X.fillRect(0, Math.max(0, y0 - 8), W, H);
+-  const maxc = Math.max(8, Math.floor((W - 8) / (F.fs * .6)));
+-  shown.forEach((l, i) => { const s = l.s.slice(0, l.n), y = y0 + i * F.lh, a = Math.min(1, .35 + (i + 1) / shown.length);
+-    X.globalAlpha = a; X.fillStyle = l.c; X.font = `${l.h ? 600 : 400} ${F.fs}px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace`;
+-    X.fillText(s.length > maxc ? s.slice(0, maxc - 1) + "…" : s, 4, y);
+-    if (l === F.log[F.log.length - 1] && l.n < l.s.length && Math.floor(F.t / 260) % 2) { X.fillStyle = "#D9FBE6"; X.fillRect(4 + Math.min(s.length, maxc) * F.fs * .6, y + 1, F.fs * .55, F.lh - 3); } });
++  const maxc = Math.max(8, Math.floor((W - 8) / cw)), lastL = F.log[F.log.length - 1];
++  shown.forEach((l, i) => { const y = y0 + i * F.lh, lim = Math.min(l.n, maxc); let col = 0;
++    X.globalAlpha = Math.min(1, .35 + (i + 1) / shown.length);
++    for (const [t, c, b] of l.seg || [[l.s, l.c || SY.txt]]) { if (col >= lim) break;
++      let piece = t.slice(0, lim - col); if (col + t.length > maxc && col + piece.length >= maxc) piece = piece.slice(0, -1) + "…";
++      X.font = FONT(b || l.h && c === SY.txt ? 600 : 400); X.fillStyle = c; X.fillText(piece, 4 + col * cw, y); col += piece.length; }
++    if (l === lastL && l.n < l.s.length && Math.floor(F.t / 260) % 2) { X.fillStyle = "#BAE6FD"; X.fillRect(4 + col * cw, y + 1, cw * .9, F.lh - 3); } });
+   X.globalAlpha = 1;
+-  if (!F.log.length && !F.pend.length) { X.fillStyle = DIM + ".6)"; X.fillText("esperando actividad…", 4, H - 4 - F.lh); }
++  if (!F.log.length && !F.pend.length) { X.font = FONT(400); X.fillStyle = SY.ok; X.fillText("➜ ", 4, H - 4 - F.lh); X.fillStyle = SY.time; X.fillText("esperando actividad…", 4 + cw * 2, H - 4 - F.lh); }
+ }
+ let prev = 0;
+ function frame(t) {
+@@ -104,9 +129,9 @@ function frame(t) {
+ }
+ box.addEventListener("click", () => {
+   const d = document.getElementById("dlg"), b = document.getElementById("dlgB"), tt = document.getElementById("dlgT"); if (!d || !b) return;
+-  tt.textContent = "Flujo · lo último";
++  tt.textContent = "flujo — zsh — lo último";
+   const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+-  b.innerHTML = `<pre class="flujo-pre">${[...F.log, ...F.pend].slice(-160).map(l => `<span style="color:${l.c}">${esc(l.s)}</span>`).join("\n")}</pre>`;
++  b.innerHTML = `<pre class="flujo-pre">${[...F.log, ...F.pend].slice(-160).map(l => (l.seg || [[l.s, SY.txt]]).map(([t, c]) => `<span style="color:${c}">${esc(t)}</span>`).join("")).join("\n")}</pre>`;
+   if (d.showModal) d.showModal(); else d.setAttribute("open", "");
+ });
+ pull(); setInterval(pull, 1500); requestAnimationFrame(frame);
+diff --git a/web/oficina.css b/web/oficina.css
+index e1815a6..f2ced60 100644
+--- a/web/oficina.css
++++ b/web/oficina.css
+@@ -183,9 +183,16 @@ dialog .btn{margin-top:12px}
+   body{grid-template-rows:calc(max(7dvh,52px) + var(--sat)) minmax(0,max-content) minmax(0,1fr) minmax(84px,11dvh);
+     grid-template-areas:"hdr hdr hdr hdr hdr hdr hdr" ". proj . stage . side ." ". flujo . stage . side ." "tele tele tele tele tele tele tele"}
+   #proj{max-height:42dvh}
+-  #flujo{grid-area:flujo;display:flex;flex-direction:column;min-height:0;margin:4px 0;padding:8px 8px 6px;background:#0B1512;border-color:#1E3A2E;cursor:pointer;overflow:hidden}
+-  #flujo h3{display:flex;align-items:center;gap:6px;margin-bottom:4px}
+-  #flujo h3 small{margin-left:auto;font:600 10px var(--ui);color:var(--silver)}
+-  #flujo canvas{flex:1 1 0;min-height:0;width:100%;display:block;border-radius:6px}
++  /* 4.7.1: ventana de Terminal del Mac con los materiales de la nave: cristal azul noche, filo cian y brillo suave */
++  #flujo{grid-area:flujo;display:flex;flex-direction:column;min-height:0;margin:4px 0;padding:0;cursor:pointer;overflow:hidden;
++    background:linear-gradient(180deg,rgba(16,28,44,.96),rgba(7,14,26,.98));border:1px solid rgba(125,211,252,.28);border-radius:12px;
++    box-shadow:0 0 0 1px rgba(8,15,27,.9),0 0 18px rgba(56,189,248,.14),inset 0 1px 0 rgba(186,230,253,.12)}
++  #flujo .tbar{display:flex;align-items:center;gap:7px;margin:0;padding:7px 10px;background:linear-gradient(180deg,#1B2A3E,#121E2E);
++    border-bottom:1px solid rgba(125,211,252,.18);font:600 11px ui-monospace,SFMono-Regular,Menlo,monospace;color:#A6B9CB}
++  #flujo .tbar i{width:11px;height:11px;border-radius:50%;flex:none;box-shadow:inset 0 0 0 .5px rgba(0,0,0,.35)}
++  #flujo .tbar i.r{background:#FF5F57}#flujo .tbar i.y{background:#FEBC2E}#flujo .tbar i.g{background:#28C840}
++  #flujo .tbar span{flex:1;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:.02em}
++  #flujo .tbar small{font:600 10px var(--ui);color:#7DD3FC;min-width:11px;text-align:right}
++  #flujo canvas{flex:1 1 0;min-height:0;width:100%;display:block}
+ }
+-.flujo-pre{margin:0;max-height:60vh;overflow:auto;font:11px/1.35 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre-wrap;background:#0B1512;padding:8px;border-radius:6px}
++.flujo-pre{margin:0;max-height:60vh;overflow:auto;font:11px/1.35 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre-wrap;background:#070E1A;padding:10px;border-radius:8px;border:1px solid rgba(125,211,252,.22)}
+diff --git a/web/oficina.html b/web/oficina.html
+index 2e42e3f..d30f510 100644
+--- a/web/oficina.html
++++ b/web/oficina.html
+@@ -4,7 +4,7 @@
+ <meta name="theme-color" content="#080F1B">
+ <title>Faro · La oficina</title>
+ <link rel="icon" href="icon.svg">
+-<link rel="stylesheet" href="oficina.css?v=470">
++<link rel="stylesheet" href="oficina.css?v=471">
+ </head><body>
+ <header id="hdr">
+   <a class="btn" href="/" aria-label="Volver a Faro">← Faro</a>
+@@ -25,7 +25,7 @@
+ </main>
+ <section id="proj" aria-label="Proyectos en marcha"></section>
+ <aside id="side" aria-label="Strata, GTA VI y voz"></aside>
+-<section id="flujo" class="panel" role="button" tabindex="0" aria-label="Flujo en directo: lo que hacen los agentes y el código (abre el registro)"><h3><span class="dot run"></span> Flujo <small id="flujoN"></small></h3><canvas aria-hidden="true"></canvas></section>
++<section id="flujo" class="panel" role="button" tabindex="0" aria-label="Flujo en directo: lo que hacen los agentes y el código (abre el registro)"><h3 class="tbar"><i class="r"></i><i class="y"></i><i class="g"></i><span>flujo — zsh — faro</span><small id="flujoN"></small></h3><canvas aria-hidden="true"></canvas></section>
+ <footer id="tele" aria-label="Temperatura y esfuerzo de las máquinas"></footer>
+ <dialog id="dlg" aria-labelledby="dlgT"><form method="dialog"><h2 id="dlgT"></h2><div id="dlgB"></div><button class="btn" value="x">Cerrar</button></form></dialog>
+ <script src="nave-atlas.js?v=3"></script>
+@@ -35,5 +35,5 @@
+ <script src="voz-estado.js?v=1"></script>
+ <script src="sprites-modelador3d.js?v=1"></script>
+ <script src="oficina.js?v=470"></script>
+-<script src="flujo.js?v=1"></script>
++<script src="flujo.js?v=2"></script>
+ </body></html>
+-- 
+2.43.0
+
