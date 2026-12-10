@@ -1,0 +1,264 @@
+From 2139becd2280e54c28c2eacfab764c104233b263 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 10 Dec 2026 10:03:43 +0000
+Subject: [PATCH] =?UTF-8?q?Faro=204.8.0:=20Hermes=20del=20Mac=20como=20eje?=
+ =?UTF-8?q?cutor=20buz=C3=B3n?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+---
+ RELEASE-NOTES.md    |  7 +++++
+ VERSION             |  2 +-
+ config.example.json | 23 ++++++++++++++
+ faro.py             | 53 ++++++++++++++++++++++++++++++--
+ tests/test_buzon.py | 74 +++++++++++++++++++++++++++++++++++++++++++++
+ 5 files changed, 156 insertions(+), 3 deletions(-)
+ create mode 100644 tests/test_buzon.py
+
+diff --git a/RELEASE-NOTES.md b/RELEASE-NOTES.md
+index b0982cd..9866f55 100644
+--- a/RELEASE-NOTES.md
++++ b/RELEASE-NOTES.md
+@@ -1,5 +1,12 @@
+ ## 2026.12.03-estelar-v4.6.8 (auditoría)
+ 
++## 2026.12.10-estelar-v4.8.0 · Hermes del Mac
++
++- Ejecutor nuevo de tipo «buzon»: `hermes-mac`, el segundo Hermes, el del Mac. Faro deja la orden en `_agentes/inbox/hermes-mac/` (from, to, origen, prioridad y modelo) y espera `_agentes/outbox/<nota> · RESPUESTA.md`; con `status: failed` la orden pasa a fallo.
++- `c_vault_inbox` ya no lanza las bandejas de los ejecutores buzón (evita que el PC recoja su propia nota).
++- «Hermes» y «Hermes del Mac» se distinguen al leer una orden. Regla de reparto «en el mac / del mac» en config.example.json: si tu config.json tiene `routing.rules` propias, añádela a mano.
++- En el Mac: servicio `~/.hermes/faro/hermes-buzon-mac.py` (Ollama local por defecto), instalable con `bash ~/.hermes/faro/instalar.sh <modelo>`.
++
+ ## 2026.12.10-estelar-v4.7.2 · La bóveda se mueve como el grafo de Obsidian
+ 
+ - Los puntos de la bóveda ya no salen en su sitio final: se mueven con física en vivo, como en la vista gráfica de Obsidian (petición de Nawe).
+diff --git a/VERSION b/VERSION
+index 189bd5d..386bec6 100644
+--- a/VERSION
++++ b/VERSION
+@@ -1 +1 @@
+-2026.12.10-estelar-v4.7.2
++2026.12.10-estelar-v4.8.0
+diff --git a/config.example.json b/config.example.json
+index 60536c9..64f5767 100644
+--- a/config.example.json
++++ b/config.example.json
+@@ -504,6 +504,16 @@
+    "lanes": 2,
+    "enabled": true
+   },
++  "hermes-mac": {
++   "type": "buzon",
++   "label": "Hermes · Mac",
++   "color": "#d4b8ff",
++   "bandeja": "hermes-mac",
++   "modelo": "local",
++   "timeout": 7200,
++   "good_for": "ejecutar cosas en el Mac con su IA local (gratis): archivos, renders, scripts; trabaja aunque el PC esté apagado",
++   "enabled": true
++  },
+   "claude": {
+    "type": "cmd",
+    "label": "Claude",
+@@ -568,6 +578,19 @@
+     ],
+     "why": "Lo sabe Faro: coste cero"
+    },
++   {
++    "match": [
++     "en el mac",
++     "del mac",
++     "hermes mac",
++     "hermes · mac"
++    ],
++    "to": [
++     "hermes-mac",
++     "hermes"
++    ],
++    "why": "Pedido para el Mac"
++   },
+    {
+     "match": [
+      "instala",
+diff --git a/faro.py b/faro.py
+index e9b8f62..78ae46c 100644
+--- a/faro.py
++++ b/faro.py
+@@ -2189,13 +2189,14 @@ def c_vault_inbox():
+     seen = STATE.setdefault("vinbox", {})
+     for k in [k for k in seen if "/" not in k]: seen["faro/" + k] = seen.pop(k)      # claves antiguas (solo había inbox/faro)
+     exe = set(CFG.get("executors", {}))
++    remotas = buzon_bandejas()   # 4.8: bandejas que recoge otro equipo (p. ej. hermes-mac): Faro solo deja notas ahí
+     resp = set()
+     for d in (out, os.path.join(out, "hermes")):
+         if os.path.isdir(d): resp |= {f[:-len(" · RESPUESTA.md")] for f in os.listdir(d) if f.endswith(" · RESPUESTA.md")}
+     new = archived = avisos = stale = 0; sin_dueno = []
+     for sub in sorted(os.listdir(ib)):
+         sd = os.path.join(ib, sub)
+-        if not os.path.isdir(sd) or sub.startswith("."): continue
++        if not os.path.isdir(sd) or sub.startswith(".") or sub in remotas: continue
+         if sub != "faro" and sub not in exe:
+             if any(f.endswith(".md") for f in os.listdir(sd)): sin_dueno.append(sub)
+             continue
+@@ -4259,6 +4260,7 @@ def executor_ok(name):
+     b = EXEC_BLOCK.get(name)
+     if b and time.time() < b["until"]: return False
+     if e.get("type") == "cmd": return bool(shutil.which(e["cmd"][0]))
++    if e.get("type") == "buzon": return buzon_ok(name, e)
+     if e.get("type") in ("openai", "ollama"):   # solo si el servidor local responde (se mira como mucho una vez por minuto)
+         c = PROBE.get(name)
+         if not c or time.time() - c[0] > 60:
+@@ -4322,7 +4324,7 @@ def infer_action(text):
+         if re.search(rx, t): return k
+     return None
+ 
+-NAMES_RE = {"hermes": r"\bhermes\b", "claude": r"\bclaude\b", "codex": r"\bc[oó]dex\b", "local": r"\b(strata|ia local)\b"}
++NAMES_RE = {"hermes": r"\bhermes\b(?![\s·-]*(del\s+)?mac\b)", "hermes-mac": r"\bhermes[\s·-]*(del\s+)?mac\b", "claude": r"\bclaude\b", "codex": r"\bc[oó]dex\b", "local": r"\b(strata|ia local)\b"}
+ 
+ def new_order(text, kind="orden", title=None, thread=None, executor=None, priority=None, extra=None):
+     text = (text or "").strip()
+@@ -4410,6 +4412,51 @@ def relief_loop():
+             except Exception as e: log(f.__name__, type(e).__name__, e)
+         time.sleep(30)
+ 
++# ───────── 4.8 · Ejecutores remotos por la bóveda (tipo "buzon"): Hermes · Mac ─────────
++# Faro deja la orden como nota en _agentes/inbox/<bandeja>/ y espera « · RESPUESTA.md» en _agentes/outbox/.
++# La recoge el servicio del otro equipo (~/.hermes/faro/hermes-buzon-mac.py en el Mac), que trabaja aunque el PC
++# esté apagado. Contrato: _agentes/CONTRATO (encabezado from/to/origen/prioridad/modelo; respuesta con status).
++BUZON_POLL = 15
++
++def buzon_bandejas():
++    return {(e or {}).get("bandeja") or n for n, e in CFG.get("executors", {}).items() if (e or {}).get("type") == "buzon"}
++
++def buzon_ok(name, e):
++    """Disponible si hay bóveda: la orden espera en la bandeja aunque el otro equipo esté apagado."""
++    root = expand((CFG.get("vault") or {}).get("path"))
++    return bool(root and os.path.isdir(os.path.join(root, "_agentes")))
++
++def buzon_nombre(o, bandeja):
++    t = re.sub(r'[\\/:*?"<>|#^\[\]\n\r]+', " ", o.get("title") or "orden").strip()[:50] or "orden"
++    return "%s faro→%s %s · %s" % (time.strftime("%Y-%m-%d %H%M"), bandeja, t, str(o.get("id", "o"))[2:])
++
++def buzon_run(o, name, e, prompt):
++    root = expand((CFG.get("vault") or {}).get("path"))
++    if not root or not os.path.isdir(root): raise RuntimeError("%s necesita la bóveda (vault.path)" % ex_label(name))
++    bandeja = e.get("bandeja") or name
++    base = os.path.join(root, "_agentes"); ib = os.path.join(base, "inbox", bandeja); out = os.path.join(base, "outbox")
++    stem = o.get("buzon_stem")
++    if not stem:   # una reanudación reutiliza la misma nota: el otro equipo no la hace dos veces
++        stem = o["buzon_stem"] = buzon_nombre(o, bandeja)
++        with OQ: save_orders()
++        os.makedirs(ib, exist_ok=True); fp = os.path.join(ib, stem + ".md"); vmark(fp)
++        head = ["---", "from: faro", "to: %s" % bandeja, "origen: orden %s de Faro (%s)" % (o.get("id"), o.get("reason") or "Nawe"),
++                "prioridad: %s" % o.get("priority", "normal"), "modelo: %s" % e.get("modelo", "local"), "---", ""]
++        with open(fp, "w", encoding="utf-8") as f: f.write("\n".join(head) + prompt + "\n")
++        log("buzon:", ex_label(name), "←", stem)
++    rp = os.path.join(out, stem + " · RESPUESTA.md")
++    t0, limit = time.time(), e.get("timeout", 7200)
++    while time.time() - t0 < limit:
++        if o.get("state") == "cancelled": raise RuntimeError("cancelada en Faro (la nota puede seguir en la bandeja de %s)" % ex_label(name))
++        if os.path.exists(rp) and time.time() - os.path.getmtime(rp) > 3:   # que termine de sincronizar
++            with open(rp, encoding="utf-8", errors="ignore") as f: meta, body = _vinbox_meta(f.read(60000))
++            st = (meta.get("status") or "done").lower()
++            if st.startswith("fail"): raise RuntimeError(body[:4000] or "falló en %s" % ex_label(name))
++            return ("[%s] " % st if st != "done" else "") + body
++        time.sleep(BUZON_POLL)
++    raise RuntimeError("%s no ha respondido en %d min; la nota sigue en _agentes/inbox/%s/ y se hará cuando se conecte"
++                       % (ex_label(name), limit // 60, bandeja))
++
+ def execute(o):
+     name = o["executor"]
+     if DEMO and name != "faro":
+@@ -4439,6 +4486,8 @@ def execute(o):
+         try: strata_timings(d, time.time() - t0)
+         except Exception: pass
+         return ((d.get("choices") or [{}])[0].get("message") or {}).get("content", "").strip()
++    if e.get("type") == "buzon":
++        return buzon_run(o, name, e, prompt)
+     if e.get("type") == "cmd":
+         args = [a.replace("{prompt}", prompt) for a in e["cmd"]]
+         cwd = os.path.expanduser(e.get("cwd") or CFG.get("work_dir") or "~/FaroTrabajo")  # nunca dentro de Faro
+diff --git a/tests/test_buzon.py b/tests/test_buzon.py
+new file mode 100644
+index 0000000..27240ad
+--- /dev/null
++++ b/tests/test_buzon.py
+@@ -0,0 +1,74 @@
++import os, threading, time, unittest
++import test_real_activity
++
++
++class Buzon(unittest.TestCase):
++    setUp = test_real_activity.RealActivity.setUp
++
++    def prepara(self):
++        m = self.m
++        self.vault = os.path.join(self.tmp.name, 'boveda'); os.makedirs(os.path.join(self.vault, '_agentes', 'inbox', 'faro'))
++        m.CFG = {'projects': [], 'sources': {}, 'scheduled': [], 'vault': {'path': self.vault},
++                 'executors': {'hermes-mac': {'type': 'buzon', 'label': 'Hermes · Mac', 'bandeja': 'hermes-mac', 'timeout': 20}}}
++        m.BUZON_POLL = 0.2
++        m.save_orders = lambda: None
++        return m
++
++    def test_disponible_con_boveda(self):
++        m = self.prepara()
++        self.assertTrue(m.executor_ok('hermes-mac'))
++        m.CFG['vault'] = {'path': os.path.join(self.tmp.name, 'no-existe')}
++        self.assertFalse(m.executor_ok('hermes-mac'))
++
++    def test_deja_nota_y_recoge_respuesta(self):
++        m = self.prepara()
++        o = {'id': 'o:abc12345', 'title': 'Renderiza el clip', 'priority': 'normal', 'reason': 'Elegido por ti', 'state': 'running'}
++        ib = os.path.join(self.vault, '_agentes', 'inbox', 'hermes-mac'); out = os.path.join(self.vault, '_agentes', 'outbox')
++        def mac():
++            for _ in range(100):
++                if os.path.isdir(ib) and os.listdir(ib): break
++                time.sleep(0.05)
++            fn = os.listdir(ib)[0]
++            nota = open(os.path.join(ib, fn), encoding='utf-8').read()
++            self.assertIn('to: hermes-mac', nota); self.assertIn('origen: orden o:abc12345', nota); self.assertIn('HAZLO', nota)
++            os.makedirs(out, exist_ok=True)
++            rp = os.path.join(out, fn[:-3] + ' · RESPUESTA.md')
++            open(rp, 'w', encoding='utf-8').write('---\nstatus: done\n---\n## Resumen\nHecho en el Mac\n')
++            os.utime(rp, (time.time() - 10, time.time() - 10))
++        th = threading.Thread(target=mac); th.start()
++        res = m.buzon_run(o, 'hermes-mac', m.CFG['executors']['hermes-mac'], 'HAZLO')
++        th.join()
++        self.assertIn('Hecho en el Mac', res)
++        self.assertTrue(o['buzon_stem'].startswith(time.strftime('%Y-%m-%d')))
++
++    def test_fallo_remoto_es_fallo(self):
++        m = self.prepara()
++        o = {'id': 'o:fff', 'title': 'x', 'buzon_stem': 'nota', 'state': 'running'}
++        out = os.path.join(self.vault, '_agentes', 'outbox'); os.makedirs(out)
++        rp = os.path.join(out, 'nota · RESPUESTA.md')
++        open(rp, 'w', encoding='utf-8').write('---\nstatus: failed\n---\nNo he podido: sin Ollama\n')
++        os.utime(rp, (time.time() - 10, time.time() - 10))
++        with self.assertRaises(RuntimeError) as cm: m.buzon_run(o, 'hermes-mac', m.CFG['executors']['hermes-mac'], 'p')
++        self.assertIn('sin Ollama', str(cm.exception))
++
++    def test_bandeja_remota_no_se_lanza_en_el_pc(self):
++        m = self.prepara()
++        ib = os.path.join(self.vault, '_agentes', 'inbox', 'hermes-mac'); os.makedirs(ib)
++        fp = os.path.join(ib, 'tarea.md'); open(fp, 'w').write('haz algo')
++        os.utime(fp, (time.time() - 60, time.time() - 60))
++        lanzadas = []
++        m.new_order = lambda *a, **k: lanzadas.append(a) or {'ok': True, 'order': {'id': 'o:1'}}
++        m.save_state = lambda: None
++        r = m.c_vault_inbox()
++        self.assertEqual(lanzadas, []); self.assertTrue(os.path.exists(fp)); self.assertNotIn('hermes-mac', r['unwatched'])
++
++    def test_nombres(self):
++        m = self.prepara()
++        import re
++        self.assertTrue(re.search(m.NAMES_RE['hermes-mac'], 'Hermes del Mac, renderiza', re.I))
++        self.assertFalse(re.search(m.NAMES_RE['hermes'], 'Hermes del Mac, renderiza', re.I))
++        self.assertTrue(re.search(m.NAMES_RE['hermes'], 'Hermes, instala ffmpeg', re.I))
++
++
++if __name__ == '__main__':
++    unittest.main()
+-- 
+2.43.0
+
