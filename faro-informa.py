@@ -8,15 +8,33 @@ state: run (trabajando) · ok (terminado) · bad (falló).
 action (solo una de estas): code, write, web, edit, think, obsidian, mail, system, skills. Lo demás va en --step.
 --notes "10 Proyectos/Faro;Diario de decisiones" (+ --notes-kind read|write|new): notas de Obsidian que acabas de leer o
 escribir, para que la oficina las encienda en el grafo (solo rutas de la bóveda, sin contenido).
+Caducidad: cada envío marca como caducados (state bad + stale) los informes «run» de otros que llevan más de
+max(ttl, expect, 24 h) sin noticias. No toca su at/src_at: es la hora de su última noticia real y Faro no los reimporta.
+Solo barrer, sin informar: python3 faro-informa.py --caducar
 """
 import argparse, datetime, json, os, subprocess, sys, time
 p = argparse.ArgumentParser()
-for a in ("id", "name", "state", "task", "project", "action", "step", "artifact", "say", "to", "brand", "notes", "notes-kind", "expert"): p.add_argument("--" + a)
+for a in ("id", "name", "state", "task", "project", "action", "step", "artifact", "say", "to", "brand", "notes", "notes-kind", "expert", "engine", "need"): p.add_argument("--" + a)  # --engine: motor real; --need: qué necesitas de Nawe
 p.add_argument("--pct", type=float); p.add_argument("--expect", type=int, help="segundos hasta tu siguiente noticia (si vas a estar un rato en un cálculo largo, dilo aquí)"); p.add_argument("--ttl", type=int, default=3600)
 p.add_argument("--kind", choices=["run", "agent"], help="agent: sale como agente trabajando en la oficina; run: tarea de fondo")
+p.add_argument("--caducar", action="store_true", help="solo barre los informes run abandonados y publica")
 p.add_argument("--json", help='campos extra genéricos, p. ej. {"gta": {...}} (solo se admite "gta")')
 a = p.parse_args()
-if not a.id: sys.exit("falta --id")
+if not a.id and not a.caducar: sys.exit("falta --id")
+CADUCA_MIN = 24 * 3600   # suelo: nadie pasa un día entero sin informar estando en marcha
+
+def caducar(d, ahora, salvo=None):
+    """Informes en run sin noticias desde hace más de max(ttl, expect, 24 h): bad + stale, como hace Faro en el PC."""
+    hechos = []
+    for x in d:
+        if x.get("id") == salvo or x.get("state") != "run": continue
+        try: st = datetime.datetime.fromisoformat(x.get("src_at") or x.get("at"))
+        except (TypeError, ValueError): continue
+        if st.tzinfo is None: continue
+        lim = max(CADUCA_MIN, *(v for v in (x.get("ttl"), x.get("expect")) if isinstance(v, (int, float)) and not isinstance(v, bool)))
+        if (ahora - st).total_seconds() > lim:
+            x["state"] = "bad"; x["stale"] = True; x["stale_at"] = ahora.isoformat(timespec="seconds"); hechos.append(x["id"])
+    return hechos
 ACT = {"code", "write", "web", "edit", "think", "obsidian", "mail", "system", "skills", "voice", "image"}
 if a.action and a.action not in ACT:   # una frase no es una acción: va como paso
     a.step = a.step or a.action; a.action = None
@@ -25,11 +43,19 @@ git = lambda *c: subprocess.run(["git", *c], capture_output=True, text=True)
 for intento in range(4):
     git("pull", "-q", "--rebase", "origin", "faro-buzon")
     d = json.load(open("reports.json")) if os.path.exists("reports.json") else []
+    ahora = datetime.datetime.now(datetime.timezone.utc).astimezone()
+    caducados = caducar(d, ahora, salvo=a.id)
+    if a.caducar and not a.id:
+        if not caducados: print("Nada que caducar"); break
+        json.dump(d, open("reports.json", "w"), ensure_ascii=False, indent=1)
+        git("add", "reports.json"); git("commit", "-qm", "Faro: caducar bad", "-m", "Caducados: " + ", ".join(caducados))
+        if git("push", "-q", "origin", "HEAD:faro-buzon").returncode == 0: print("Caducados:", ", ".join(caducados)); break
+        git("reset", "-q", "--hard", "origin/faro-buzon"); time.sleep(2 + intento * 2); continue
     r = next((x for x in d if x.get("id") == a.id), None)
     if r is None: r = {"id": a.id, "kind": "run", "cloud": True}; d.append(r)
-    now = datetime.datetime.now(datetime.timezone.utc).astimezone().isoformat(timespec="seconds")
+    now = ahora.isoformat(timespec="seconds")
     upd = {k: v for k, v in {"name": a.name, "state": a.state, "task": a.task, "project": a.project, "action": a.action,
-           "step": a.step, "pct": a.pct, "expect": a.expect, "brand": a.brand or ("claude" if a.name and "claude" in a.name.lower() else None), "ttl": a.ttl, "expert": a.expert}.items() if v is not None}
+           "step": a.step, "pct": a.pct, "expect": a.expect, "brand": a.brand or ("claude" if a.name and "claude" in a.name.lower() else None), "ttl": a.ttl, "expert": a.expert, "engine": a.engine, "need": a.need}.items() if v is not None}
     if a.kind: r["kind"] = a.kind
     r.update(upd); r["src_at"] = now; r["at"] = now; r["cloud"] = True  # Faro solo importa si cambia "at"
     if a.artifact: r["artifact"] = {"name": a.artifact}
@@ -43,6 +69,7 @@ for intento in range(4):
     git("add", "reports.json"); git("commit", "-qm", "Faro: %s %s" % (a.id, r.get("state", "")))
     if git("push", "-q", "origin", "HEAD:faro-buzon").returncode == 0:
         print("Faro informado:", a.id, r.get("state"))
+        if caducados: print("De paso, caducados:", ", ".join(caducados))
         if r.get("state") == "ok": print("Recuerda: «ok» = sesión cerrada. Si sigues trabajando, vuelve a informar con --state run.")
         break
     git("reset", "-q", "--hard", "origin/faro-buzon"); time.sleep(2 + intento * 2)
