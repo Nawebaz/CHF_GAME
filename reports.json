@@ -2118,5 +2118,19 @@
    "text": "Hecho: parche 4.7.0 del panel Flujo; falta aplicarlo en el PC",
    "at": "2026-12-10T09:39:24+00:00"
   }
+ },
+ {
+  "id": "claude-faro-boveda",
+  "kind": "agent",
+  "cloud": true,
+  "name": "Claude · Faro · bóveda",
+  "state": "run",
+  "task": "Animar grafo de la bóveda con físicas en vivo tipo Obsidian",
+  "project": "Faro",
+  "action": "code",
+  "brand": "claude",
+  "ttl": 3600,
+  "src_at": "2026-12-10T09:52:13+00:00",
+  "at": "2026-12-10T09:52:13+00:00"
  }
 ]
