@@ -115,7 +115,7 @@
   "kind": "run",
   "cloud": true,
   "name": "Claude · Edits + Meta MCP + Blender",
-  "state": "run",
+  "state": "bad",
   "task": "Esperando respuesta de Hermes (Codex ok desde 11:10)",
   "project": "chf",
   "action": "esperando a Hermes",
@@ -128,7 +128,9 @@
    "text": "Hermes no ha recogido el encargo; escríbele por Telegram",
    "at": "2026-11-12T11:04:38+01:00"
   },
-  "at": "2026-11-12T11:23:42+01:00"
+  "at": "2026-11-12T11:23:42+01:00",
+  "stale": true,
+  "stale_at": "2026-12-10T09:20:26+00:00"
  },
  {
   "id": "claude-estado-1211",
@@ -322,7 +324,7 @@
   "kind": "agent",
   "cloud": true,
   "name": "Claude · Voz narradora",
-  "state": "run",
+  "state": "bad",
   "task": "Clon de voz con permiso escrito (local, Chatterbox MIT)",
   "project": "voz",
   "step": "Encargo dejado a Hermes en la bóveda con muestra y permiso; esperando sus 3 pruebas",
@@ -336,7 +338,9 @@
    "text": "Orden a Hermes: Nawe por Terminal; el puente al Mac está caído",
    "at": "2026-11-13T14:42:04+01:00"
   },
-  "action": "system"
+  "action": "system",
+  "stale": true,
+  "stale_at": "2026-12-10T09:20:26+00:00"
  },
  {
   "id": "claude-faro-maquinas",
@@ -757,7 +761,7 @@
   "kind": "agent",
   "cloud": true,
   "name": "Claude · GTA VI análisis de creadores",
-  "state": "run",
+  "state": "bad",
   "task": "Clips analizando vídeos de creadores grandes (ES/EN/PT)",
   "project": "gta",
   "step": "3 clips de prueba (tanda 4) entregados para validar dirección; clon de voz en espera de consentimiento escrito",
@@ -771,7 +775,9 @@
    "text": "Tanda 4: 5 clips en español + 10 en inglés y portugués, para revisar",
    "at": "2026-11-13T14:58:40+01:00"
   },
-  "action": "edit"
+  "action": "edit",
+  "stale": true,
+  "stale_at": "2026-12-10T09:20:26+00:00"
  },
  {
   "id": "claude-strata-io",
@@ -920,7 +926,7 @@
   "kind": "run",
   "cloud": true,
   "name": "Claude · Bóveda",
-  "state": "run",
+  "state": "bad",
   "task": "Faro v2.33 publicado: mapa 3D con gravedad por calor; falta verificar en el PC",
   "project": "agentes",
   "action": "code",
@@ -936,7 +942,9 @@
    "to": "Nawe",
    "text": "Mapa 3D: rojo atrae, azul ligero",
    "at": "2026-11-13T23:43:07+01:00"
-  }
+  },
+  "stale": true,
+  "stale_at": "2026-12-10T09:20:26+00:00"
  },
  {
   "id": "claude-expertos-1311",
@@ -1279,7 +1287,7 @@
   "kind": "agent",
   "cloud": true,
   "name": "Claude · GTA VI y la economía",
-  "state": "done",
+  "state": "ok",
   "task": "Tanda 5: 4 de 5 aprobados (8,93–9,05) en la ronda 4; entregados en Descargas/gta6-tanda-05",
   "project": "gta",
   "step": "done",
@@ -1905,7 +1913,7 @@
   "kind": "run",
   "cloud": true,
   "name": "Claude · Saltos en Chrome de Ubuntu",
-  "state": "run",
+  "state": "bad",
   "task": "La oficina va a saltos en Chrome del PC Ubuntu",
   "project": "faro",
   "action": "system",
@@ -1919,7 +1927,9 @@
    "to": "Nawe",
    "text": "Te paso los comandos para reparar el driver",
    "at": "2026-11-16T13:15:20+01:00"
-  }
+  },
+  "stale": true,
+  "stale_at": "2026-12-10T09:20:26+00:00"
  },
  {
   "id": "claude-gta-rehacer",
