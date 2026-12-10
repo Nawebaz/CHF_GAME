@@ -1,0 +1,79 @@
+From 614550eadbf8a2709e824ce374194c010069e388 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 10 Dec 2026 10:31:41 +0000
+Subject: [PATCH] =?UTF-8?q?Faro=204.8.5:=20el=20Flujo=20no=20repite=20la?=
+ =?UTF-8?q?=20misma=20nota=20de=20la=20b=C3=B3veda?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+---
+ RELEASE-NOTES.md    |  4 ++++
+ VERSION             |  2 +-
+ faro.py             |  6 +++++-
+ tests/test_flujo.py | 11 +++++++++++
+ 4 files changed, 21 insertions(+), 2 deletions(-)
+
+diff --git a/RELEASE-NOTES.md b/RELEASE-NOTES.md
+index 5da7389..58379ce 100644
+--- a/RELEASE-NOTES.md
++++ b/RELEASE-NOTES.md
+@@ -1,5 +1,9 @@
+ ## 2026.12.03-estelar-v4.6.8 (auditoría)
+ 
++## 2026.12.10-estelar-v4.8.5 · Flujo: la bóveda sin repeticiones
++
++- La misma nota, con el mismo autor y la misma acción, sale en el Flujo como mucho una vez cada 30 minutos. Las pasadas de la bóveda volvían a atribuir las mismas 4 notas cada ~105 s y llenaban el panel de «escribe/crea» repetidos.
++
+ ## 2026.12.10-estelar-v4.8.4 · Flujo sin ruido
+ 
+ - El Flujo ya no saca una línea cada vez que solo cambian cifras (CPU, gráfica, porcentajes): el vigía del Mac mandaba «Mac · proceso sin agente» cada 15 s y tapaba lo importante. Cuenta como nuevo un cambio de estado, de texto o un mensaje.
+diff --git a/VERSION b/VERSION
+index 0aa4126..ca986c1 100644
+--- a/VERSION
++++ b/VERSION
+@@ -1 +1 @@
+-2026.12.10-estelar-v4.8.4
++2026.12.10-estelar-v4.8.5
+diff --git a/faro.py b/faro.py
+index 8445201..dadfbd3 100644
+--- a/faro.py
++++ b/faro.py
+@@ -1290,7 +1290,11 @@ def vault_event(rel, kind, who=None, via=None):
+         if who != "Faro" and via != "sistema" and kind in ("read", "write", "new"): heat_add(rel, 1 if kind == "read" else 2)   # git o un indexador leyendo toda la bóveda no es interés
+         del ev[:-400]
+     if who not in ("Faro", None) and via != "sistema" and (kind in ("write", "new", "del") or via == "agente"):
+-        flujo_add("boveda", who, {"read": "lee", "write": "escribe", "new": "crea", "del": "borra"}.get(kind, kind), rel, key="vb:%s:%s:%s:%d" % (who, kind, rel, t // 30))
++        vk = (str(who), kind, rel); vb = FLUJO.setdefault("vb", {})
++        if vk not in vb or t - vb[vk] > 1800:   # 4.8.5: la misma nota, por el mismo, con lo mismo, una vez cada 30 min (las pasadas de la bóveda la repetían cada ~105 s)
++            vb[vk] = t
++            if len(vb) > 3000: FLUJO["vb"] = {k: v for k, v in vb.items() if t - v < 1800}
++            flujo_add("boveda", who, {"read": "lee", "write": "escribe", "new": "crea", "del": "borra"}.get(kind, kind), rel)
+     if kind in ("new", "write", "del"):
+         VLIVE["dirty"] = VLIVE["dirty"] or t; VSEEN[rel] = t
+         if who != "Faro" and "vault_links" in COLLECTORS: COLLECTORS["vault_links"]["last"] = 0  # repaso al instante
+diff --git a/tests/test_flujo.py b/tests/test_flujo.py
+index 76fce90..d4d1161 100644
+--- a/tests/test_flujo.py
++++ b/tests/test_flujo.py
+@@ -56,6 +56,17 @@ class Flujo(unittest.TestCase):
+         m.flujo_agentes([{"id": "sinaviso:x", "name": "Sin avisar", "state": "run", "task": "python 75 %"}])
+         self.assertFalse(self.ev(src="nave"))
+ 
++    def test_boveda_no_repite_la_misma_nota(self):
++        m = self.m; t = [1000.0]; orig = m.time.time; m.time.time = lambda: t[0]
++        try:
++            for i in range(5): m.vault_event("10 Proyectos/Faro", "write", who="Claude · Bóveda", via="agente"); t[0] += 105
++            self.assertEqual(len(self.ev(src="boveda")), 1)
++            t[0] += 1800; m.vault_event("10 Proyectos/Faro", "write", who="Claude · Bóveda", via="agente")
++            m.vault_event("Diario", "write", who="Claude · Bóveda", via="agente")
++            self.assertEqual(len(self.ev(src="boveda")), 3)
++        finally:
++            m.time.time = orig
++
+     def test_nave_entra_y_sale_sin_duplicar_informes(self):
+         m = self.m
+         m.flujo_agentes([{"id": "live:hermes", "name": "Hermes", "state": "run", "task": "cron"}]); self.assertFalse(m.FLUJO["ev"])   # arranque
+-- 
+2.43.0
+
