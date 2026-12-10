@@ -1,0 +1,270 @@
+From 4bf57fe1e171c1ad8d09d778d9f9b45657c37262 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 10 Dec 2026 12:24:59 +0000
+Subject: [PATCH] Faro 4.8.6: el Mac siempre llega a Faro (gancho con cola y
+ bloqueos de git colgados)
+
+---
+ RELEASE-NOTES.md     | 10 ++++++
+ VERSION              |  2 +-
+ faro.py              | 14 +++++++-
+ tests/test_gancho.py | 72 +++++++++++++++++++++++++++++++++++++++++
+ tools/faro-gancho.py | 77 ++++++++++++++++++++++++++++++++++++++------
+ 5 files changed, 163 insertions(+), 12 deletions(-)
+ create mode 100644 tests/test_gancho.py
+
+diff --git a/RELEASE-NOTES.md b/RELEASE-NOTES.md
+index 58379ce..fcd9057 100644
+--- a/RELEASE-NOTES.md
++++ b/RELEASE-NOTES.md
+@@ -1,5 +1,15 @@
+ ## 2026.12.03-estelar-v4.6.8 (auditoría)
+ 
++## 2026.12.10-estelar-v4.8.6 · El Mac siempre llega a Faro
++
++- Gancho de Claude Code (`tools/faro-gancho.py`) a prueba de cortes:
++  - Envía en un proceso aparte: el gancho vuelve al instante y nunca frena a Claude Code, aunque Tailscale esté dormido.
++  - No usa proxy: un proxy de sandbox podía rechazar la dirección .ts.net con 403.
++  - `FARO_URL` admite varias direcciones separadas por comas; en el Mac, el nombre Tailscale y la IP de respaldo.
++  - Si Faro no contesta, lo pendiente espera en `~/.faro/cola.jsonl` (500 como mucho) y sale con el siguiente envío, a su hora y sin repetirse.
++- Faro aparta los bloqueos de git colgados (shallow.lock, index.lock) de más de 10 min en el buzón y el relay. Un shallow.lock del 2 de diciembre hacía que el buzón se leyera por la copia pública, con minutos de retraso.
++- Pruebas nuevas: `tests/test_gancho.py`.
++
+ ## 2026.12.10-estelar-v4.8.5 · Flujo: la bóveda sin repeticiones
+ 
+ - La misma nota, con el mismo autor y la misma acción, sale en el Flujo como mucho una vez cada 30 minutos. Las pasadas de la bóveda volvían a atribuir las mismas 4 notas cada ~105 s y llenaban el panel de «escribe/crea» repetidos.
+diff --git a/VERSION b/VERSION
+index ca986c1..0d7991c 100644
+--- a/VERSION
++++ b/VERSION
+@@ -1 +1 @@
+-2026.12.10-estelar-v4.8.5
++2026.12.10-estelar-v4.8.6
+diff --git a/faro.py b/faro.py
+index dadfbd3..fcc311d 100644
+--- a/faro.py
++++ b/faro.py
+@@ -367,6 +367,16 @@ def _relay_auth(c):
+     b = base64.b64encode(("x-access-token:" + tok).encode()).decode()
+     return ["-c", "http.extraHeader=Authorization: Basic " + b]
+ 
++def _git_locks_colgados(d, max_age=600):
++    """4.8.6: un git que murió a medias deja shallow.lock o index.lock y, desde entonces, cada lectura falla (pasó del 2 al
++    10 de dic: 17 000 errores y el buzón leído con minutos de retraso). Si el bloqueo tiene más de 10 min, se aparta."""
++    for n in ("shallow.lock", "index.lock", "FETCH_HEAD.lock"):
++        fp = os.path.join(d, ".git", n)
++        try:
++            if time.time() - os.path.getmtime(fp) > max_age:
++                os.replace(fp, fp + ".colgado-%d" % time.time()); log("git: bloqueo colgado apartado", fp)
++        except OSError: pass
++
+ def _buzon_git(c, state=None, sub="buzon"):
+     """Lee el buzón por git (sin caché de CDN y sin límite de la API). Devuelve bytes o None si no ha cambiado."""
+     state = BUZON if state is None else state
+@@ -382,6 +392,7 @@ def _buzon_git(c, state=None, sub="buzon"):
+     if sha and sha == state["sha"]: return None
+     if not os.path.isdir(os.path.join(d, ".git")):
+         os.makedirs(d, exist_ok=True); run("-C", d, "init", "-q")
++    _git_locks_colgados(d)
+     f = run("-C", d, "fetch", "-q", "--depth", str(int(c.get("depth", 1))), repo, br)
+     if f.returncode: raise RuntimeError("git fetch: " + (f.stderr or "")[:100])
+     out = subprocess.run([git, "-C", d, "show", "FETCH_HEAD:" + c.get("path", "reports.json")], capture_output=True, timeout=15)
+@@ -3122,8 +3133,9 @@ def flujo_post(body):
+         r = FLUJO["rate"].setdefault(who, []); r[:] = [x for x in r if t - x < 60]
+         if len(r) >= 120: continue                         # un gancho desbocado no tapa a los demás
+         lines = b.get("lines") if isinstance(b.get("lines"), list) else (str(b.get("lines")).splitlines() if b.get("lines") else None)
++        at = b.get("at") if isinstance(b.get("at"), (int, float)) and not isinstance(b.get("at"), bool) and t - 86400 < b["at"] <= t + 60 else None   # 4.8.6: lo que esperó en la cola del gancho va a su hora
+         if flujo_add(b.get("src") or "gancho", who, b.get("kind") or "trabaja", b.get("text") or "", lines, b.get("file"), b.get("brand"),
+-                     key=b.get("key"), extra={"project": b.get("project")} if b.get("project") else None):
++                     key=b.get("key"), t=at, extra={"project": b.get("project")} if b.get("project") else None):
+             r.append(t); n += 1
+     return {"ok": True, "added": n, "seq": FLUJO["seq"]}
+ 
+diff --git a/tests/test_gancho.py b/tests/test_gancho.py
+new file mode 100644
+index 0000000..fda10c9
+--- /dev/null
++++ b/tests/test_gancho.py
+@@ -0,0 +1,72 @@
++"""El gancho de Claude Code (4.8.6): nunca frena, salta el proxy, prueba varias direcciones y guarda en cola lo que no llega."""
++import json, os, pathlib, subprocess, sys, tempfile, threading, time, unittest
++from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
++
++GANCHO = pathlib.Path(__file__).resolve().parents[1] / "tools" / "faro-gancho.py"
++
++class Faro(BaseHTTPRequestHandler):
++    got = []
++    def do_POST(self):
++        n = int(self.headers.get("Content-Length") or 0); Faro.got.append(json.loads(self.rfile.read(n)))
++        self.send_response(200); self.send_header("Content-Type", "application/json"); self.end_headers(); self.wfile.write(b'{"ok": true}')
++    def log_message(self, *a): pass
++
++def libre():
++    import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); p = s.getsockname()[1]; s.close(); return p
++
++class Gancho(unittest.TestCase):
++    def setUp(self):
++        self.tmp = tempfile.TemporaryDirectory(prefix="faro-gancho-"); self.addCleanup(self.tmp.cleanup)
++        self.cola = os.path.join(self.tmp.name, "cola.jsonl"); Faro.got = []
++
++    def correr(self, urls, hook, sincrono=True, proxy=None):
++        env = {**os.environ, "FARO_URL": urls, "FARO_COLA": self.cola}
++        env.pop("FARO_GANCHO_SINCRONO", None)
++        if sincrono: env["FARO_GANCHO_SINCRONO"] = "1"
++        for k in ("HTTP_PROXY", "http_proxy", "HTTPS_PROXY", "https_proxy", "NO_PROXY", "no_proxy"): env.pop(k, None)
++        if proxy: env["http_proxy"] = env["HTTP_PROXY"] = proxy
++        t = time.time(); r = subprocess.run([sys.executable, "-I", str(GANCHO)], input=json.dumps(hook), text=True, env=env, timeout=30)
++        return r.returncode, time.time() - t
++
++    def servidor(self):
++        port = libre(); srv = ThreadingHTTPServer(("127.0.0.1", port), Faro)
++        threading.Thread(target=srv.serve_forever, daemon=True).start(); self.addCleanup(srv.shutdown); return port
++
++    def test_cola_y_segunda_direccion(self):
++        muerto = "http://127.0.0.1:%d" % libre()
++        hook = {"hook_event_name": "PostToolUse", "cwd": "/x/faro", "tool_name": "Edit", "tool_input": {"file_path": "/x/faro/a.py", "new_string": "print(1)"}}
++        rc, _ = self.correr(muerto, hook); self.assertEqual(rc, 0)
++        self.assertEqual(len(open(self.cola).read().splitlines()), 1)                  # Faro no contesta: a la cola
++        port = self.servidor()
++        rc, _ = self.correr(muerto + ",http://127.0.0.1:%d" % port, {**hook, "tool_input": {"file_path": "/x/faro/b.py", "new_string": "x"}})
++        evs = [e for b in Faro.got for e in b["events"]]
++        self.assertEqual([e["file"] for e in evs], ["a.py", "b.py"])                     # sale lo de la cola y lo nuevo, en orden
++        self.assertTrue(all(isinstance(e["at"], float) and e["key"].startswith("g:") for e in evs))
++        self.assertEqual(open(self.cola).read().strip(), "")
++
++    def test_salta_el_proxy(self):
++        port = self.servidor(); proxy = "http://127.0.0.1:%d" % libre()               # un proxy que no existe: si se usara, fallaría
++        self.correr("http://127.0.0.1:%d" % port, {"hook_event_name": "SessionStart", "cwd": "/x/faro"}, proxy=proxy)
++        self.assertEqual(len(Faro.got), 1)
++
++    def test_no_frena_aunque_faro_no_conteste(self):
++        import socket
++        s = socket.socket(); s.bind(("127.0.0.1", 0)); s.listen(1); self.addCleanup(s.close)   # acepta y nunca contesta
++        rc, dt = self.correr("http://127.0.0.1:%d" % s.getsockname()[1], {"hook_event_name": "Stop", "cwd": "/x"}, sincrono=False)
++        self.assertEqual(rc, 0); self.assertLess(dt, 1.5)
++
++class Bloqueos(unittest.TestCase):
++    def test_aparta_bloqueo_colgado(self):
++        import importlib.util, shutil
++        with tempfile.TemporaryDirectory() as tmp:
++            dst = pathlib.Path(tmp) / "faro.py"; shutil.copy(GANCHO.parents[1] / "faro.py", dst)
++            spec = importlib.util.spec_from_file_location("faro_lock", dst); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
++            m.log = lambda *a: None
++            g = pathlib.Path(tmp) / "b" / ".git"; g.mkdir(parents=True)
++            viejo, nuevo = g / "shallow.lock", g / "index.lock"; viejo.write_text(""); nuevo.write_text("")
++            os.utime(viejo, (time.time() - 3600, time.time() - 3600))
++            m._git_locks_colgados(str(g.parent))
++            self.assertFalse(viejo.exists()); self.assertTrue(nuevo.exists())        # el reciente puede ser de un git vivo: se respeta
++            self.assertTrue(any(p.name.startswith("shallow.lock.colgado-") for p in g.iterdir()))
++
++if __name__ == "__main__": unittest.main()
+diff --git a/tools/faro-gancho.py b/tools/faro-gancho.py
+index 26fb57f..8850a3e 100644
+--- a/tools/faro-gancho.py
++++ b/tools/faro-gancho.py
+@@ -8,22 +8,79 @@ Claude Code (PC y Mac), en ~/.claude/settings.json:
+     "SessionStart": [{"hooks": [{"type": "command", "command": "python3 ~/.faro/faro-gancho.py", "timeout": 5}]}],
+     "Stop":         [{"hooks": [{"type": "command", "command": "python3 ~/.faro/faro-gancho.py", "timeout": 5}]}]
+   }
+-Dónde está Faro: FARO_URL (por defecto http://127.0.0.1:8787; en el Mac, la dirección Tailscale del PC). FARO_TOKEN si hace falta.
++Dónde está Faro: FARO_URL, una o varias direcciones separadas por comas (por defecto http://127.0.0.1:8787; en el Mac,
++la del PC por Tailscale con su IP de respaldo: http://iceland.tail91a759.ts.net:8787,http://100.94.95.0:8787). FARO_TOKEN si hace falta.
++Si Faro no contesta, los eventos esperan en ~/.faro/cola.jsonl (500 como mucho) y salen con el siguiente envío que llegue.
+ A mano (Hermes, scripts):  faro-gancho.py --who Hermes --kind edita --text "gta.py" < lineas.txt
+ """
+-import json, os, re, socket, sys, urllib.request
++import hashlib, json, os, re, socket, sys, time, urllib.request
+ 
+-URL = os.environ.get("FARO_URL", "http://127.0.0.1:8787").rstrip("/") + "/api/flujo"
++# 4.8.6: varias direcciones separadas por comas (la primera que conteste); sin proxy (un proxy de sandbox rechazaba el
++# nombre .ts.net con 403); el envío va en un proceso aparte para no frenar nunca a Claude Code (antes, con Tailscale
++# dormido, la resolución del nombre podía pasar del tiempo del gancho y Claude Code se quejaba); y si Faro no contesta,
++# el evento espera en ~/.faro/cola.jsonl y sale con el siguiente que sí llegue.
++URLS = [u.strip().rstrip("/") + "/api/flujo" for u in os.environ.get("FARO_URL", "http://127.0.0.1:8787").split(",") if u.strip()]
+ PRIVADO = re.compile(r"(^|/)(\.env[^/]*|[^/]*(secret|credential|token|password|passwd)[^/]*|[^/]*\.(pem|key|p12|pfx|kdbx))$", re.I)
+ HOST = {"darwin": "Mac", "linux": "PC"}.get(sys.platform, socket.gethostname().split(".")[0])
++COLA = os.path.expanduser(os.environ.get("FARO_COLA", "~/.faro/cola.jsonl"))
++COLA_MAX = 500
++_SIN_PROXY = urllib.request.build_opener(urllib.request.ProxyHandler({}))
++
++def _post(url, cuerpo):
++    req = urllib.request.Request(url, data=json.dumps(cuerpo, ensure_ascii=False).encode("utf-8"), method="POST",
++                                 headers={"Content-Type": "application/json", **({"X-Faro-Token": os.environ["FARO_TOKEN"]} if os.environ.get("FARO_TOKEN") else {})})
++    with _SIN_PROXY.open(req, timeout=3) as r: return 200 <= r.status < 300
++
++def _cola_leer():
++    try:
++        with open(COLA, encoding="utf-8") as f: return [json.loads(l) for l in f if l.strip()]
++    except (OSError, ValueError): return []
++
++def _cola_guardar(evs):
++    try:
++        os.makedirs(os.path.dirname(COLA), exist_ok=True)
++        tmp = COLA + ".tmp"
++        with open(tmp, "w", encoding="utf-8") as f:
++            for e in evs[-COLA_MAX:]: f.write(json.dumps(e, ensure_ascii=False) + "\n")
++        os.replace(tmp, COLA)
++    except OSError: pass
+ 
+ def enviar(ev):
++    """Manda el evento (y lo que hubiera en cola) a la primera dirección de Faro que conteste; si ninguna, a la cola."""
++    socket.setdefaulttimeout(4)
++    pend = _cola_leer() + [ev]
++    for url in URLS:
++        try:
++            for i in range(0, len(pend), 20):
++                if not _post(url, {"events": pend[i:i + 20]}): raise OSError("respuesta")
++            if os.path.exists(COLA): _cola_guardar([])
++            return True
++        except Exception:
++            continue
++    _cola_guardar(pend)
++    return False
++
++def enviar_aparte(ev):
++    """El gancho vuelve al instante; el envío sigue en un proceso hijo desligado (en Windows, en línea)."""
++    if not hasattr(os, "fork") or os.environ.get("FARO_GANCHO_SINCRONO"): return enviar(ev)   # sin fork, o en las pruebas
+     try:
+-        req = urllib.request.Request(URL, data=json.dumps(ev, ensure_ascii=False).encode("utf-8"), method="POST",
+-                                     headers={"Content-Type": "application/json", **({"X-Faro-Token": os.environ["FARO_TOKEN"]} if os.environ.get("FARO_TOKEN") else {})})
+-        urllib.request.urlopen(req, timeout=1.5).read()
+-    except Exception:
+-        pass
++        if os.fork(): return None
++    except OSError:
++        return enviar(ev)
++    try:
++        os.setsid()
++        if os.fork(): os._exit(0)
++        devnull = os.open(os.devnull, os.O_RDWR)
++        for fd in (0, 1, 2): os.dup2(devnull, fd)
++        enviar(ev)
++    finally:
++        os._exit(0)
++
++def sellar(ev):
++    """Hora real del hecho y una clave única: si el evento espera en la cola, Faro lo coloca en su hora y no lo repite."""
++    ev["at"] = round(time.time(), 2)
++    ev["key"] = "g:" + hashlib.sha1(json.dumps(ev, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()[:16]
++    return ev
+ 
+ def lineas(txt, n=40):
+     return [l for l in str(txt or "").splitlines() if l.strip()][:n]
+@@ -50,12 +107,12 @@ def main():
+     if "--who" in a:   # a mano
+         opt = {a[i][2:]: a[i + 1] for i in range(0, len(a) - 1, 2) if a[i].startswith("--")}
+         ls = lineas(sys.stdin.read()) if not sys.stdin.isatty() else []
+-        enviar({"src": "gancho", "who": opt.get("who"), "kind": opt.get("kind", "trabaja"), "text": opt.get("text", ""), "file": opt.get("file"), "lines": ls})
++        enviar_aparte(sellar({"src": "gancho", "who": opt.get("who"), "kind": opt.get("kind", "trabaja"), "text": opt.get("text", ""), "file": opt.get("file"), "lines": ls}))
+         return
+     try: h = json.loads(sys.stdin.read() or "{}")
+     except Exception: return
+     ev = desde_claude(h)
+-    if ev: enviar(ev)
++    if ev: enviar_aparte(sellar(ev))
+ 
+ if __name__ == "__main__":
+     try: main()
+-- 
+2.43.0
+
