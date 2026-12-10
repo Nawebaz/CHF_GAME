@@ -1,0 +1,131 @@
+From acbec94688c11ea6dded736240941d00031c5206 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 10 Dec 2026 10:14:15 +0000
+Subject: [PATCH] =?UTF-8?q?Faro=204.8.3:=20la=20f=C3=ADsica=20de=20la=20b?=
+ =?UTF-8?q?=C3=B3veda=20va=20al=20mismo=20ritmo=20a=20cualquier=20fps?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ tests/test_boveda_fisica.js | 11 ++++++++---
+ web/oficina.html            |  2 +-
+ web/oficina.js              | 22 +++++++++++-----------
+ 3 files changed, 20 insertions(+), 15 deletions(-)
+
+diff --git a/tests/test_boveda_fisica.js b/tests/test_boveda_fisica.js
+index 49fca48..97eae93 100644
+--- a/tests/test_boveda_fisica.js
++++ b/tests/test_boveda_fisica.js
+@@ -22,7 +22,7 @@ const run = (secs, cb) => { for (let f = 0; f < secs * 30; f++) { T += 1000 / 30
+ let peak = 0; run(.5, () => { peak = Math.max(peak, ...pts.map(p => Math.hypot(p.vx, p.vy, p.vz))); });
+ assert.ok(peak > 1e-3, 'se mueven con velocidad propia (inercia), no a saltos');
+ const d1 = dist(); run(1.5); assert.ok(dist() < d1, 'se acercan a su sitio');
+-const end = run(40); assert.ok(end >= 0, 'la física se duerme sola (no gasta en reposo)');
++const end = run(90); assert.ok(end >= 0, 'la física se duerme sola (no gasta en reposo)');
+ assert.strictEqual(dist(), 0, 'en reposo, exactamente el dibujo de Obsidian');
+ // nota nueva en un grafo ya asentado: nace junto a su vecina y empuja
+ const np = { id: 'nuevo', x: .05, y: .05, z: 0, cx: 0, cy: 0, cz: 0, vx: 0, vy: 0, vz: 0, nw: true, ox: .05, oy: .05, oz: 0, live: true, a: 0 };
+@@ -30,7 +30,7 @@ pts.forEach(p => { p.nw = false; p.ox = p.x; p.oy = p.y; p.oz = p.z; }); pts.pus
+ api.simGraph(false); assert.ok(api.SIM.on && !np.live, 'la nota nueva espera a nacer en la física');
+ T += 1000 / 30; api.simStep(1 / 30, T); assert.ok(np.live, 'nace');
+ assert.ok(Math.hypot(np.cx - pts[1].cx, np.cy - pts[1].cy) < .05, 'nace pegada a su vecina enlazada (H1), no en su sitio final');
+-run(40); assert.strictEqual(dist(), 0, 'y acaba en su sitio');
++run(90); assert.strictEqual(dist(), 0, 'y acaba en su sitio');
+ // «Animar»: la bóveda empieza vacía y crece; cada nota nace junto a su vecina ya nacida
+ const order = pts.map((p, i) => i); order.forEach((i, k) => { pts[i].born = k; }); api.setAnim({ order }); api.simHistory(order);
+ assert.ok(pts.every(p => !p.live), 'Animar: empieza vacía');
+@@ -38,7 +38,12 @@ api.SIM.vis = 10; T += 1000 / 30; api.simStep(1 / 30, T);
+ assert.strictEqual(pts.filter(p => p.live).length, 10, 'nacen las que marca el progreso');
+ const leaf = pts[5], host = pts[adj[5][0]]; assert.ok(Math.hypot(leaf.cx - host.cx, leaf.cy - host.cy, leaf.cz - host.cz) < .08, 'la hoja nace junto a su núcleo');
+ assert.ok(api.SIM.gs < .6, 'al principio la nube es compacta y se expande al crecer');
+-api.SIM.vis = pts.length; run(2); api.setAnim(null); const e2 = run(60); assert.ok(e2 >= 0, 'tras Animar, se duerme'); assert.strictEqual(dist(), 0, 'y queda el dibujo de Obsidian');
++api.SIM.vis = pts.length; run(2); api.setAnim(null); const e2 = run(90); assert.ok(e2 >= 0, 'tras Animar, se duerme'); assert.strictEqual(dist(), 0, 'y queda el dibujo de Obsidian');
+ // movimiento reducido: sin física
+ RM.matches = true; api.simGraph(true); assert.ok(!api.SIM.on && dist() === 0, 'reducir movimiento: directamente en su sitio');
++// 4.8.3: el ritmo no depende de los fps (antes, un paso por fotograma: a 60 fps iba el doble de rápido que a 30)
++RM.matches = false; const med = () => { const d = pts.map(p => Math.hypot(p.x - p.cx, p.y - p.cy, p.z - p.cz)).sort((x, y) => x - y); return d[d.length >> 1]; };
++const tempo = (fps, slow) => { api.simGraph(true); for (let f = 0; f < 4 * fps; f++) { T += 1000 / fps; if (slow) api.SIM.cost = 10; api.simStep(1 / fps, T); } return med(); };
++const r60 = tempo(60), r30 = tempo(30), r16 = tempo(16), r30s = tempo(30, true);
++for (const [n, v] of [['30 fps', r30], ['16 fps', r16], ['30 fps con un paso por fotograma', r30s]]) assert.ok(Math.abs(v - r60) / r60 < .3, `mismo ritmo a ${n} que a 60 (${v.toFixed(4)} frente a ${r60.toFixed(4)})`);
+ console.log('ok test_boveda_fisica');
+diff --git a/web/oficina.html b/web/oficina.html
+index 2ed4bb2..37437a5 100644
+--- a/web/oficina.html
++++ b/web/oficina.html
+@@ -34,6 +34,6 @@
+ <script src="sprites-anim.js?v=1"></script>
+ <script src="voz-estado.js?v=1"></script>
+ <script src="sprites-modelador3d.js?v=1"></script>
+-<script src="oficina.js?v=481"></script>
++<script src="oficina.js?v=483"></script>
+ <script src="flujo.js?v=2"></script>
+ </body></html>
+diff --git a/web/oficina.js b/web/oficina.js
+index a582167..107cc35 100644
+--- a/web/oficina.js
++++ b/web/oficina.js
+@@ -507,7 +507,7 @@ function buildGraph(g) {
+    · «Animar»: la bóveda empieza vacía y crece por fechas, cada nota naciendo junto a su vecina, con la nube compacta al principio que se expande.
+    · Movimiento reducido: sin física.  · Coste: rejilla 2D para la repulsión, tope de vecinos, 1–3 pasos por fotograma; en reposo, 0. */
+ const SIM = { on: false, alpha: 0, aim: 0, acc: 0, cost: 0, rc: 0, q: [], qi: 0, vis: 0, gs: 1, t0: 0, rr: .03, hist: false };
+-const SIM_VD = .2, SIM_VMAX = .004, SIM_HZ = 60, SIM_COOL = .0035;   // 4.7.2b: tempo de Obsidian (Nawe, foto 10 dic): despliegue lento, ~20 s, lo suelto sigue abriéndose al final
++const SIM_VD = .2, SIM_VMAX = .004, SIM_HZ = 36, SIM_COOL = .0035;   // 4.7.2b: tempo de Obsidian (Nawe, foto 10 dic): despliegue lento, ~20 s, lo suelto sigue abriéndose al final
+ function simPrep() {
+   const P = G.pts, E = G.edges, rest = new Float32Array(E.length), str = new Float32Array(E.length), bias = new Float32Array(E.length), deg = G.deg;
+   E.forEach(([a, b], k) => { const A = P[a], B = P[b]; rest[k] = Math.hypot(B.x - A.x, B.y - A.y, B.z - A.z);
+@@ -540,17 +540,17 @@ function simSpawn(p, i) {                                          // nace pegad
+   else { const k = SIM.gs * 1.12; p.cx = p.x * k + dx * rr; p.cy = p.y * k + dy * rr; p.cz = p.z * k + dz * rr; p.vx = p.vy = p.vz = 0; }   // sin vecinos: aparece un poco por fuera y entra
+   p.live = true; p.a = 0;
+ }
+-function simTick() {
++function simTick(h = 1) {                                         // h = cuántos sesentavos de segundo avanza este paso (4.8.3: mismo ritmo a cualquier fps)
+   const P = G.pts, E = G.edges, al = SIM.alpha, gs = SIM.gs, n = P.length;
+   if (SIM.qi < SIM.q.length) {                                     // nacimientos pendientes
+     const lim = animation ? SIM.vis : Infinity; let k = 0;
+     while (SIM.qi < SIM.q.length && k < 400) { const i = SIM.q[SIM.qi], p = P[i]; if (animation && p.born >= lim) break; if (!p.live) simSpawn(p, i); SIM.qi++; k++; } }
+-  const rest = G.rest, str = G.str, bias = G.bias, kl = al * .7;   // enlaces: muelles con el largo que tienen en Obsidian (d3: fuerza 1/min(grado), reparto por grado)
++  const rest = G.rest, str = G.str, bias = G.bias, kl = Math.min(.9, al * .7 * h);   // enlaces: muelles con el largo que tienen en Obsidian (d3: fuerza 1/min(grado), reparto por grado)
+   if (kl > 1e-4) for (let e = 0; e < E.length; e++) { const A = P[E[e][0]], B = P[E[e][1]]; if (!A.live || !B.live) continue;
+     let dx = B.cx + B.vx - A.cx - A.vx, dy = B.cy + B.vy - A.cy - A.vy, dz = B.cz + B.vz - A.cz - A.vz; const l = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1e-6;
+     const f = (l - rest[e] * gs) / l * kl * str[e]; dx *= f; dy *= f; dz *= f; const b = bias[e];
+     B.vx -= dx * b; B.vy -= dy * b; B.vz -= dz * b; A.vx += dx * (1 - b); A.vy += dy * (1 - b); A.vz += dz * (1 - b); }
+-  const RR = SIM.rr, kr = RR * .09 * al;                           // repulsión entre vecinos cercanos (rejilla 2D en x,y; distancia en 3D; tope de vecinos)
++  const RR = SIM.rr, kr = RR * .09 * al * h;                           // repulsión entre vecinos cercanos (rejilla 2D en x,y; distancia en 3D; tope de vecinos)
+   if (kr > 1e-6) {
+     const inv = 1 / RR, off = 1, GW = Math.max(4, Math.min(200, Math.ceil(2 * off * inv))), NC = GW * GW;
+     let C = SIM.cell; if (!C || C.n !== n || C.NC !== NC) C = SIM.cell = { n, NC, at: new Int32Array(n), start: new Int32Array(NC + 1), idx: new Int32Array(n) };
+@@ -567,22 +567,22 @@ function simTick() {
+             const dx = B.cx - A.cx, dy = B.cy - A.cy, dz = B.cz - A.cz, d2 = dx * dx + dy * dy + dz * dz; if (d2 >= R2) continue;
+             const d = Math.sqrt(d2) || 1e-6, f = kr * (1 - d / RR) / d, fx = d2 > 1e-12 ? dx * f : (hash(i + ":" + j) - .5) * kr, fy = d2 > 1e-12 ? dy * f : (hash(j + ":" + i) - .5) * kr, fz = dz * f;
+             A.vx -= fx; A.vy -= fy; A.vz -= fz; B.vx += fx; B.vy += fy; B.vz += fz; } } } } }
+-  const ka = .0004 + .016 * (1 - Math.min(1, al)) ** 3, keep = 1 - SIM_VD; let mv = 0;   // ancla a su sitio de Obsidian (gana al enfriarse) + inercia
++  const ka = (.0004 + .016 * (1 - Math.min(1, al)) ** 3) * h, keep = (1 - SIM_VD) ** h; let mv = 0;   // ancla a su sitio de Obsidian (gana al enfriarse) + inercia
+   for (let i = 0; i < n; i++) { const p = P[i]; if (!p.live) continue;
+     const k = ka * (p.ka || 1); p.vx = (p.vx + (p.x * gs - p.cx) * k) * keep; p.vy = (p.vy + (p.y * gs - p.cy) * k) * keep; p.vz = (p.vz + (p.z * gs - p.cz) * k) * keep;
+     const sp = Math.sqrt(p.vx * p.vx + p.vy * p.vy + p.vz * p.vz); if (sp > SIM_VMAX) { const k = SIM_VMAX / sp; p.vx *= k; p.vy *= k; p.vz *= k; }
+-    p.cx += p.vx; p.cy += p.vy; p.cz += p.vz; const d = Math.abs(p.x * gs - p.cx) + Math.abs(p.y * gs - p.cy) + Math.abs(p.z * gs - p.cz); if (d > mv) mv = d; }
+-  SIM.alpha += (SIM.aim - SIM.alpha) * SIM_COOL; SIM.mv = mv;
++    p.cx += p.vx * h; p.cy += p.vy * h; p.cz += p.vz * h; const d = Math.abs(p.x * gs - p.cx) + Math.abs(p.y * gs - p.cy) + Math.abs(p.z * gs - p.cz); if (d > mv) mv = d; }
++  SIM.alpha += (SIM.aim - SIM.alpha) * (1 - (1 - SIM_COOL) ** h); SIM.mv = mv;
+ }
+-function simStep(dt, now) {                                        // 1–3 pasos fijos de 1/60 s por fotograma; se duerme al llegar al dibujo de Obsidian
++function simStep(dt, now) {                                        // 1–3 pasos por fotograma que suman el tiempo real (hasta 3/60 s cada uno); se duerme al llegar al dibujo de Obsidian
+   if (!SIM.on || !G) return false;
+   if (RM.matches) { for (const p of G.pts) { p.cx = p.x; p.cy = p.y; p.cz = p.z; p.live = !animation || p.born < SIM.vis; } SIM.on = false; return false; }
+   if (SIM.hist) { const k = animation ? SIM.vis / Math.max(1, G.n) : 1; SIM.gs += ((.35 + .65 * Math.sqrt(k)) - SIM.gs) * Math.min(1, dt * 2.5); }
+   if (!animation && SIM.hist) { SIM.aim = 0; if (SIM.gs > .999) { SIM.gs = 1; SIM.hist = false; } }
+-  const max = SIM.cost > 7 ? 1 : 3; SIM.acc = Math.min(SIM.acc + dt * SIM_HZ, max); let k = 0; const c0 = performance.now();
+-  while (SIM.acc >= 1 && k < max) { simTick(); SIM.acc--; k++; }
++  const max = SIM.cost > 7 ? 1 : 3; SIM.acc = Math.min(SIM.acc + dt * SIM_HZ, 9); let k = 0; const c0 = performance.now();   // 4.8.3: el ritmo ya no depende de los fps
++  const steps = Math.min(max, Math.floor(SIM.acc)); if (steps) { const h = Math.min(3, SIM.acc / steps); while (k < steps) { simTick(h); k++; } SIM.acc = 0; }
+   if (k) SIM.cost = SIM.cost * .8 + (performance.now() - c0) / k * .2;
+-  const done = !animation && !SIM.hist && SIM.qi >= SIM.q.length && SIM.alpha < .006 && SIM.mv < .0006, stale = !animation && now - SIM.t0 > 60000;
++  const done = !animation && !SIM.hist && SIM.qi >= SIM.q.length && SIM.alpha < .006 && SIM.mv < .0006, stale = !animation && now - SIM.t0 > 90000;
+   if (done || stale) { for (const p of G.pts) { p.cx = p.x; p.cy = p.y; p.cz = p.z; p.vx = p.vy = p.vz = 0; p.live = true; } SIM.on = false; SIM.alpha = 0; SIM.gs = 1; SIM.hist = false; galAt = 0; return false; }
+   wake(400); return true;
+ }
+-- 
+2.43.0
+
