@@ -2124,13 +2124,13 @@
   "kind": "agent",
   "cloud": true,
   "name": "Claude · Faro · bóveda",
-  "state": "run",
-  "task": "Animar grafo de la bóveda con físicas en vivo tipo Obsidian",
+  "state": "ok",
+  "task": "Parche 4.7.2: bóveda con física en vivo tipo Obsidian (probado headless; pendiente de aplicar en el PC)",
   "project": "Faro",
   "action": "code",
   "brand": "claude",
   "ttl": 3600,
-  "src_at": "2026-12-10T09:52:13+00:00",
-  "at": "2026-12-10T09:52:13+00:00"
+  "src_at": "2026-12-10T09:59:05+00:00",
+  "at": "2026-12-10T09:59:05+00:00"
  }
 ]
