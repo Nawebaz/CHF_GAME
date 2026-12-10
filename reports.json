@@ -2125,13 +2125,13 @@
   "cloud": true,
   "name": "Claude · Faro · bóveda",
   "state": "ok",
-  "task": "Parche 4.7.2: bóveda con física en vivo tipo Obsidian (probado headless; pendiente de aplicar en el PC)",
+  "task": "Bóveda con física tipo Obsidian publicada (4.7.2, 4.8.1 tempo, 4.8.3 ritmo independiente de fps)",
   "project": "Faro",
   "action": "code",
   "brand": "claude",
   "ttl": 3600,
-  "src_at": "2026-12-10T09:59:05+00:00",
-  "at": "2026-12-10T09:59:05+00:00"
+  "src_at": "2026-12-10T10:18:03+00:00",
+  "at": "2026-12-10T10:18:03+00:00"
  },
  {
   "id": "claude-faro-handoff",
