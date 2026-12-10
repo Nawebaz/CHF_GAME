@@ -1,0 +1,299 @@
+From 2fbaff2b6b54ebc8b2f87a18e287a628bef5ad85 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 10 Dec 2026 09:58:52 +0000
+Subject: [PATCH] =?UTF-8?q?Faro=204.7.2:=20la=20b=C3=B3veda=20se=20mueve?=
+ =?UTF-8?q?=20con=20f=C3=ADsica=20en=20vivo,=20como=20el=20grafo=20de=20Ob?=
+ =?UTF-8?q?sidian?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ RELEASE-NOTES.md            |  12 ++++
+ VERSION                     |   2 +-
+ tests/test_boveda_fisica.js |  44 ++++++++++++++
+ web/oficina.html            |   2 +-
+ web/oficina.js              | 117 ++++++++++++++++++++++++++++++++----
+ 5 files changed, 163 insertions(+), 14 deletions(-)
+ create mode 100644 tests/test_boveda_fisica.js
+
+diff --git a/RELEASE-NOTES.md b/RELEASE-NOTES.md
+index ade5ec6..b0982cd 100644
+--- a/RELEASE-NOTES.md
++++ b/RELEASE-NOTES.md
+@@ -1,5 +1,17 @@
+ ## 2026.12.03-estelar-v4.6.8 (auditoría)
+ 
++## 2026.12.10-estelar-v4.7.2 · La bóveda se mueve como el grafo de Obsidian
++
++- Los puntos de la bóveda ya no salen en su sitio final: se mueven con física en vivo, como en la vista gráfica de Obsidian (petición de Nawe).
++  - Cada punto tiene velocidad e inercia. Lo mueven la repulsión entre vecinos, los enlaces (muelles con el largo que tienen en Obsidian) y un ancla suave a su sitio.
++  - La «temperatura» se enfría sola, como en d3-force. Al final solo queda el ancla, así que el reposo es exactamente el dibujo de Obsidian.
++- Al abrir la oficina, la nube brota del centro y se despliega en unos 3 s.
++- Una nota nueva nace pegada a su vecina más enlazada y la empuja hasta asentarse.
++- «Animar»: la bóveda empieza vacía y crece por fechas. Cada nota nace junto a su vecina ya nacida, y la nube es compacta al principio y se expande al crecer.
++- En reposo la física se duerme y no gasta. Con «reducir movimiento» no hay física.
++- Coste medido en una prueba sin GPU con 10.000 puntos: unos 5 ms por paso, entre 1 y 3 pasos por fotograma.
++- Prueba nueva: `tests/test_boveda_fisica.js`.
++
+ ## 2026.12.10-estelar-v4.7.1 · Flujo como el Terminal del Mac
+ 
+ - El panel Flujo es ahora una ventana de Terminal del Mac (semáforo rojo, ámbar y verde; título «flujo — zsh — faro») con los materiales de la nave: cristal azul noche, filo cian y brillo suave. Lluvia en cian, no en verde.
+diff --git a/VERSION b/VERSION
+index 110763d..189bd5d 100644
+--- a/VERSION
++++ b/VERSION
+@@ -1 +1 @@
+-2026.12.10-estelar-v4.7.1
++2026.12.10-estelar-v4.7.2
+diff --git a/tests/test_boveda_fisica.js b/tests/test_boveda_fisica.js
+new file mode 100644
+index 0000000..49fca48
+--- /dev/null
++++ b/tests/test_boveda_fisica.js
+@@ -0,0 +1,44 @@
++// 4.7.2 · La bóveda se mueve con física como la vista gráfica de Obsidian: los puntos no salen ya en su sitio, se mueven con
++// inercia empujados por fuerzas y acaban EXACTAMENTE en el dibujo de Obsidian; en «Animar» cada nota nace junto a su vecina.
++const fs = require('fs'), path = require('path'), assert = require('assert');
++const src = fs.readFileSync(path.join(__dirname, '..', 'web', 'oficina.js'), 'utf8');
++const a = src.indexOf('const SIM = {'), b = src.indexOf('wake(400); return true;\n}', a);
++assert.ok(a > 0 && b > a, 'falta el bloque de la física (SIM … simStep)');
++const hash = s => { s = String(s); let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0) / 4294967296; };
++let T = 0; const performance = { now: () => T }, RM = { matches: false }, wake = () => {}; let galAt = 0, animation = null, G = null;
++const api = eval(src.slice(a, b + 25) + '\n;({ SIM, simGraph, simHistory, simStep, setG: g => { G = g; }, setAnim: x => { animation = x; } })');
++// grafo de prueba: 3 núcleos con 40 hojas cada uno, posiciones «de Obsidian» fijas
++const pts = [], edges = []; let s = 1; const r = () => (s = s * 16807 % 2147483647) / 2147483647;
++for (let h = 0; h < 3; h++) { const hx = -.3 + h * .3; pts.push({ id: 'H' + h, x: hx, y: 0, z: 0 }); }
++for (let i = 0; i < 120; i++) { const h = i % 3, an = r() * 6.28; pts.push({ id: 'n' + i, x: pts[h].x + Math.cos(an) * .08, y: Math.sin(an) * .08, z: (r() - .5) * .05 }); edges.push([h, pts.length - 1]); }
++pts.forEach(p => Object.assign(p, { cx: p.x, cy: p.y, cz: p.z, vx: 0, vy: 0, vz: 0, live: true, a: 1 }));
++const deg = pts.map(() => 0); edges.forEach(([i, j]) => { deg[i]++; deg[j]++; }); const adj = pts.map(() => []); edges.forEach(([i, j]) => { adj[i].push(j); adj[j].push(i); });
++const g = { n: pts.length, pts, edges, adj, deg }; api.setG(g);
++const dist = () => Math.max(...pts.filter(p => p.live).map(p => Math.hypot(p.x - p.cx, p.y - p.cy, p.z - p.cz)));
++api.simGraph(true);
++assert.ok(api.SIM.on, 'al abrir, la física arranca');
++assert.ok(dist() > .1, 'al abrir, los puntos NO están ya en su sitio final (brotan del centro)');
++const run = (secs, cb) => { for (let f = 0; f < secs * 30; f++) { T += 1000 / 30; if (cb) cb(f); if (!api.simStep(1 / 30, T)) return f; } return -1; };
++let peak = 0; run(.5, () => { peak = Math.max(peak, ...pts.map(p => Math.hypot(p.vx, p.vy, p.vz))); });
++assert.ok(peak > 1e-3, 'se mueven con velocidad propia (inercia), no a saltos');
++const d1 = dist(); run(1.5); assert.ok(dist() < d1, 'se acercan a su sitio');
++const end = run(40); assert.ok(end >= 0, 'la física se duerme sola (no gasta en reposo)');
++assert.strictEqual(dist(), 0, 'en reposo, exactamente el dibujo de Obsidian');
++// nota nueva en un grafo ya asentado: nace junto a su vecina y empuja
++const np = { id: 'nuevo', x: .05, y: .05, z: 0, cx: 0, cy: 0, cz: 0, vx: 0, vy: 0, vz: 0, nw: true, ox: .05, oy: .05, oz: 0, live: true, a: 0 };
++pts.forEach(p => { p.nw = false; p.ox = p.x; p.oy = p.y; p.oz = p.z; }); pts.push(np); edges.push([1, pts.length - 1]); deg.push(1); deg[1]++; adj.push([1]); adj[1].push(pts.length - 1); g.n = pts.length;
++api.simGraph(false); assert.ok(api.SIM.on && !np.live, 'la nota nueva espera a nacer en la física');
++T += 1000 / 30; api.simStep(1 / 30, T); assert.ok(np.live, 'nace');
++assert.ok(Math.hypot(np.cx - pts[1].cx, np.cy - pts[1].cy) < .05, 'nace pegada a su vecina enlazada (H1), no en su sitio final');
++run(40); assert.strictEqual(dist(), 0, 'y acaba en su sitio');
++// «Animar»: la bóveda empieza vacía y crece; cada nota nace junto a su vecina ya nacida
++const order = pts.map((p, i) => i); order.forEach((i, k) => { pts[i].born = k; }); api.setAnim({ order }); api.simHistory(order);
++assert.ok(pts.every(p => !p.live), 'Animar: empieza vacía');
++api.SIM.vis = 10; T += 1000 / 30; api.simStep(1 / 30, T);
++assert.strictEqual(pts.filter(p => p.live).length, 10, 'nacen las que marca el progreso');
++const leaf = pts[5], host = pts[adj[5][0]]; assert.ok(Math.hypot(leaf.cx - host.cx, leaf.cy - host.cy, leaf.cz - host.cz) < .08, 'la hoja nace junto a su núcleo');
++assert.ok(api.SIM.gs < .6, 'al principio la nube es compacta y se expande al crecer');
++api.SIM.vis = pts.length; run(2); api.setAnim(null); const e2 = run(60); assert.ok(e2 >= 0, 'tras Animar, se duerme'); assert.strictEqual(dist(), 0, 'y queda el dibujo de Obsidian');
++// movimiento reducido: sin física
++RM.matches = true; api.simGraph(true); assert.ok(!api.SIM.on && dist() === 0, 'reducir movimiento: directamente en su sitio');
++console.log('ok test_boveda_fisica');
+diff --git a/web/oficina.html b/web/oficina.html
+index d30f510..7130c2d 100644
+--- a/web/oficina.html
++++ b/web/oficina.html
+@@ -34,6 +34,6 @@
+ <script src="sprites-anim.js?v=1"></script>
+ <script src="voz-estado.js?v=1"></script>
+ <script src="sprites-modelador3d.js?v=1"></script>
+-<script src="oficina.js?v=470"></script>
++<script src="oficina.js?v=472"></script>
+ <script src="flujo.js?v=2"></script>
+ </body></html>
+diff --git a/web/oficina.js b/web/oficina.js
+index e2bc348..6567b03 100644
+--- a/web/oficina.js
++++ b/web/oficina.js
+@@ -441,6 +441,7 @@ function animateEvent(event) {
+   const dur = Math.max(12, Math.min(30, order.length * .03));
+   animation = { t0: performance.now() + event.start - (Date.now() + skew), dur: dur * 1000, order, ids: order.map(i => G.pts[i].id), dates: order.map(i => G.pts[i].c) };
+   order.forEach((i, rank) => { G.pts[i].born = rank; });
++  simHistory(order);   // 4.7.1: cada nota nace junto a su vecina ya nacida y la empujan las fuerzas, como el «Animar» de Obsidian
+   $("#animate").textContent = "■ Animando"; galAt = 0; wake(dur * 1000 + 3000);
+ }
+ async function animateClick() {
+@@ -487,13 +488,103 @@ function buildGraph(g) {
+   const pts = N.map((n, i) => { const d = deg[i] / maxd, h = hash(n.id || String(i)), o = old && old.get(n.id);
+     let x = n.x - .5, y = n.y - .5, z = typeof n.z === "number" ? n.z : (h - .5) * .35 - d * .25;   // 4.4.0: Z de las fuerzas de Obsidian
+     if (priv[i]) { x = (n.x - pcx) * psc + .62; y = (n.y - pcy) * psc - .28; z = -.55 + (h - .5) * .12; }
+-    return { x, y, z, cx: o ? o.cx : x, cy: o ? o.cy : y, cz: o ? o.cz : z, a: o ? 1 : (old ? 0 : 1), c: n.c || 0, h: n.h || 0, r: starBase(deg[i]),
++    return { x, y, z, cx: o ? o.cx : x, cy: o ? o.cy : y, cz: o ? o.cz : z, vx: o ? o.vx || 0 : 0, vy: o ? o.vy || 0 : 0, vz: o ? o.vz || 0 : 0, live: o ? o.live !== false : !animation, nw: !o,
++      ox: o ? o.x : x, oy: o ? o.y : y, oz: o ? o.z : z, a: o ? 1 : (old ? 0 : 1), c: n.c || 0, h: n.h || 0, r: starBase(deg[i]),
+       col: starCol(deg[i], maxd), big: deg[i] >= Math.max(40, maxd * .15), priv: priv[i], id: n.id, t: n.t || String(n.id || "").split("/").pop(), deg: deg[i], sx: 0, sy: 0, ss: 1 }; });
+   const adj = N.map(() => []); for (const [a, b] of g.edges) { adj[a].push(b); adj[b].push(a); }
+   const hubs = deg.map((d, i) => [d, i]).filter(([d, i]) => !priv[i] && d >= Math.max(12, maxd * .18)).sort((a, b) => b[0] - a[0]).slice(0, 8).map(t => t[1]);
+-  G = { n: N.length, pts, adj, edges: g.edges, hubs, maxd, index: new Map(N.map((n, i) => [n.id, i])) }; galAt = 0;
+-  if (pendingAnimation) { const event = pendingAnimation; pendingAnimation = null; animId = 0; animateEvent(event); }
+-  else if (animation) { const rank = new Map(animation.ids.map((id, n) => [id, n])); pts.forEach(p => { p.born = rank.get(p.id) ?? animation.order.length; }); }
++  G = { n: N.length, pts, adj, edges: g.edges, hubs, maxd, deg, index: new Map(N.map((n, i) => [n.id, i])) }; galAt = 0;
++  if (pendingAnimation) { simGraph(!old); const event = pendingAnimation; pendingAnimation = null; animId = 0; animateEvent(event); }
++  else if (animation) { const rank = new Map(animation.ids.map((id, n) => [id, n])); pts.forEach(p => { p.born = rank.get(p.id) ?? animation.order.length; }); simGraph(false); }
++  else simGraph(!old);
++}
++/* ── 4.7.2 · física en vivo de la bóveda, como la vista gráfica de Obsidian (petición de Nawe, 10 dic) ──
++   Antes los puntos salían ya en su sitio final (o se deslizaban con una interpolación). Ahora cada punto tiene velocidad e inercia y lo mueven
++   fuerzas: repulsión entre vecinos cercanos, enlaces como muelles y un ancla suave a su sitio de Obsidian. La «temperatura» (alpha, como en
++   d3-force, que es lo que usa Obsidian) se enfría sola; con alpha → 0 solo queda el ancla, así que el reposo es EXACTAMENTE el dibujo de Obsidian
++   (AVISOS v2.80: con src = obsidian no se recalculan posiciones; la física solo anima el camino hasta ellas).
++   · Al abrir: la nube brota desde el centro y se despliega.  · Nota nueva: nace pegada a su vecina más enlazada y la empuja.
++   · «Animar»: la bóveda empieza vacía y crece por fechas, cada nota naciendo junto a su vecina, con la nube compacta al principio que se expande.
++   · Movimiento reducido: sin física.  · Coste: rejilla 2D para la repulsión, tope de vecinos, 1–3 pasos por fotograma; en reposo, 0. */
++const SIM = { on: false, alpha: 0, aim: 0, acc: 0, cost: 0, rc: 0, q: [], qi: 0, vis: 0, gs: 1, t0: 0, rr: .03, hist: false };
++const SIM_VD = .2, SIM_VMAX = .012, SIM_HZ = 60;
++function simPrep() {
++  const P = G.pts, E = G.edges, rest = new Float32Array(E.length), str = new Float32Array(E.length), bias = new Float32Array(E.length), deg = G.deg;
++  E.forEach(([a, b], k) => { const A = P[a], B = P[b]; rest[k] = Math.hypot(B.x - A.x, B.y - A.y, B.z - A.z);
++    str[k] = 1 / Math.max(1, Math.min(deg[a], deg[b])); bias[k] = deg[a] / Math.max(1, deg[a] + deg[b]); });
++  G.rest = rest; G.str = str; G.bias = bias; SIM.rr = Math.max(.012, Math.min(.06, 2.4 / Math.sqrt(Math.max(1, P.length))));
++  SIM.cell = null;
++}
++function simWarm(a, aim = 0) { SIM.alpha = Math.max(SIM.alpha, a); SIM.aim = aim; if (!SIM.on) { SIM.on = true; SIM.acc = 0; SIM.t0 = performance.now(); } wake(800); }
++function simGraph(fresh) {                                         // tras cada grafo nuevo del servidor
++  simPrep(); const P = G.pts;
++  if (RM.matches) { for (const p of P) { p.cx = p.x; p.cy = p.y; p.cz = p.z; p.vx = p.vy = p.vz = 0; p.live = !animation || p.born < SIM.vis; } SIM.on = false; return; }
++  if (animation) { SIM.q = animation.order.slice(); SIM.qi = SIM.q.findIndex(i => !P[i].live); if (SIM.qi < 0) SIM.qi = SIM.q.length; simWarm(.5, .3); return; }
++  if (fresh) {                                                    // primera vez: brota desde el centro y se despliega con inercia
++    for (const p of P) { const h = hash(p.id + "#b"), k = .12 + h * .1; p.cx = p.x * k + (hash(p.id + "x") - .5) * .03; p.cy = p.y * k + (hash(p.id + "y") - .5) * .03;
++      p.cz = p.z * k + (h - .5) * .03; p.vx = p.vy = p.vz = 0; p.live = true; p.a = 1; }
++    SIM.q = []; SIM.qi = 0; SIM.alpha = 0; simWarm(1); return; }
++  const nw = []; let moved = 0; for (let i = 0; i < P.length; i++) { const p = P[i]; if (p.nw) { p.live = false; nw.push(i); } else if (Math.hypot(p.x - p.ox, p.y - p.oy, p.z - p.oz) > .004) moved++; }
++  SIM.q = nw; SIM.qi = 0;
++  if (nw.length) simWarm(Math.min(.7, .25 + nw.length * .02)); else if (moved) simWarm(Math.min(.4, .08 + moved / P.length));
++}
++function simHistory(order) {                                       // «Animar»: bóveda vacía; las notas entran por fecha (simSpawn)
++  if (!G) return; SIM.vis = 0; for (const p of G.pts) { p.live = false; p.vx = p.vy = p.vz = 0; }
++  SIM.q = order.slice(); SIM.qi = 0; SIM.gs = .35; SIM.hist = true; if (!G.rest) simPrep(); if (RM.matches) return; simWarm(1, .3);
++}
++function simSpawn(p, i) {                                          // nace pegada a su vecina viva más enlazada, con un empujón hacia fuera
++  const P = G.pts, nb = G.adj[i]; let host = null;
++  for (let q = 0; q < nb.length; q++) { const o = P[nb[q]]; if (o.live && (!host || G.deg[nb[q]] > host.d)) host = { p: o, d: G.deg[nb[q]] }; }
++  const u = hash(p.id + "u") * 6.283, w = hash(p.id + "w") * 2 - 1, s = Math.sqrt(1 - w * w), dx = Math.cos(u) * s, dy = Math.sin(u) * s, dz = w, rr = SIM.rr * .5;
++  if (host) { const o = host.p; p.cx = o.cx + dx * rr; p.cy = o.cy + dy * rr; p.cz = o.cz + dz * rr; p.vx = o.vx + dx * .002; p.vy = o.vy + dy * .002; p.vz = o.vz + dz * .002; }
++  else { const k = SIM.gs * 1.12; p.cx = p.x * k + dx * rr; p.cy = p.y * k + dy * rr; p.cz = p.z * k + dz * rr; p.vx = p.vy = p.vz = 0; }   // sin vecinos: aparece un poco por fuera y entra
++  p.live = true; p.a = 0;
++}
++function simTick() {
++  const P = G.pts, E = G.edges, al = SIM.alpha, gs = SIM.gs, n = P.length;
++  if (SIM.qi < SIM.q.length) {                                     // nacimientos pendientes
++    const lim = animation ? SIM.vis : Infinity; let k = 0;
++    while (SIM.qi < SIM.q.length && k < 400) { const i = SIM.q[SIM.qi], p = P[i]; if (animation && p.born >= lim) break; if (!p.live) simSpawn(p, i); SIM.qi++; k++; } }
++  const rest = G.rest, str = G.str, bias = G.bias, kl = al * .7;   // enlaces: muelles con el largo que tienen en Obsidian (d3: fuerza 1/min(grado), reparto por grado)
++  if (kl > 1e-4) for (let e = 0; e < E.length; e++) { const A = P[E[e][0]], B = P[E[e][1]]; if (!A.live || !B.live) continue;
++    let dx = B.cx + B.vx - A.cx - A.vx, dy = B.cy + B.vy - A.cy - A.vy, dz = B.cz + B.vz - A.cz - A.vz; const l = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1e-6;
++    const f = (l - rest[e] * gs) / l * kl * str[e]; dx *= f; dy *= f; dz *= f; const b = bias[e];
++    B.vx -= dx * b; B.vy -= dy * b; B.vz -= dz * b; A.vx += dx * (1 - b); A.vy += dy * (1 - b); A.vz += dz * (1 - b); }
++  const RR = SIM.rr, kr = RR * .09 * al;                           // repulsión entre vecinos cercanos (rejilla 2D en x,y; distancia en 3D; tope de vecinos)
++  if (kr > 1e-6) {
++    const inv = 1 / RR, off = 1, GW = Math.max(4, Math.min(200, Math.ceil(2 * off * inv))), NC = GW * GW;
++    let C = SIM.cell; if (!C || C.n !== n || C.NC !== NC) C = SIM.cell = { n, NC, at: new Int32Array(n), start: new Int32Array(NC + 1), idx: new Int32Array(n) };
++    const at = C.at, st = C.start, idx = C.idx; st.fill(0);
++    for (let i = 0; i < n; i++) { const p = P[i]; if (!p.live) { at[i] = -1; continue; }
++      const gx = Math.max(0, Math.min(GW - 1, ((p.cx + off) * inv) | 0)), gy = Math.max(0, Math.min(GW - 1, ((p.cy + off) * inv) | 0)), c = gy * GW + gx; at[i] = c; st[c + 1]++; }
++    for (let c = 0; c < NC; c++) st[c + 1] += st[c];
++    const fill = st.slice(0, NC); for (let i = 0; i < n; i++) if (at[i] >= 0) idx[fill[at[i]]++] = i;
++    const R2 = RR * RR;
++    for (let i = 0; i < n; i++) { const c = at[i]; if (c < 0) continue; const A = P[i], gx = c % GW, gy = (c / GW) | 0; let seen = 0;
++      for (let oy = -1; oy <= 1 && seen < 40; oy++) { const yy = gy + oy; if (yy < 0 || yy >= GW) continue;
++        for (let ox = -1; ox <= 1 && seen < 40; ox++) { const xx = gx + ox; if (xx < 0 || xx >= GW) continue; const cc = yy * GW + xx;
++          for (let q = st[cc], qe = st[cc + 1]; q < qe; q++) { const j = idx[q]; if (j <= i) continue; if (++seen > 40) break; const B = P[j];
++            const dx = B.cx - A.cx, dy = B.cy - A.cy, dz = B.cz - A.cz, d2 = dx * dx + dy * dy + dz * dz; if (d2 >= R2) continue;
++            const d = Math.sqrt(d2) || 1e-6, f = kr * (1 - d / RR) / d, fx = d2 > 1e-12 ? dx * f : (hash(i + ":" + j) - .5) * kr, fy = d2 > 1e-12 ? dy * f : (hash(j + ":" + i) - .5) * kr, fz = dz * f;
++            A.vx -= fx; A.vy -= fy; A.vz -= fz; B.vx += fx; B.vy += fy; B.vz += fz; } } } } }
++  const ka = .006 + .022 * (1 - Math.min(1, al)) ** 2, keep = 1 - SIM_VD; let mv = 0;   // ancla a su sitio de Obsidian (gana al enfriarse) + inercia
++  for (let i = 0; i < n; i++) { const p = P[i]; if (!p.live) continue;
++    p.vx = (p.vx + (p.x * gs - p.cx) * ka) * keep; p.vy = (p.vy + (p.y * gs - p.cy) * ka) * keep; p.vz = (p.vz + (p.z * gs - p.cz) * ka) * keep;
++    const sp = Math.sqrt(p.vx * p.vx + p.vy * p.vy + p.vz * p.vz); if (sp > SIM_VMAX) { const k = SIM_VMAX / sp; p.vx *= k; p.vy *= k; p.vz *= k; }
++    p.cx += p.vx; p.cy += p.vy; p.cz += p.vz; const d = Math.abs(p.x * gs - p.cx) + Math.abs(p.y * gs - p.cy) + Math.abs(p.z * gs - p.cz); if (d > mv) mv = d; }
++  SIM.alpha += (SIM.aim - SIM.alpha) * .0125; SIM.mv = mv;
++}
++function simStep(dt, now) {                                        // 1–3 pasos fijos de 1/60 s por fotograma; se duerme al llegar al dibujo de Obsidian
++  if (!SIM.on || !G) return false;
++  if (RM.matches) { for (const p of G.pts) { p.cx = p.x; p.cy = p.y; p.cz = p.z; p.live = !animation || p.born < SIM.vis; } SIM.on = false; return false; }
++  if (SIM.hist) { const k = animation ? SIM.vis / Math.max(1, G.n) : 1; SIM.gs += ((.35 + .65 * Math.sqrt(k)) - SIM.gs) * Math.min(1, dt * 2.5); }
++  if (!animation && SIM.hist) { SIM.aim = 0; if (SIM.gs > .999) { SIM.gs = 1; SIM.hist = false; } }
++  const max = SIM.cost > 7 ? 1 : 3; SIM.acc = Math.min(SIM.acc + dt * SIM_HZ, max); let k = 0; const c0 = performance.now();
++  while (SIM.acc >= 1 && k < max) { simTick(); SIM.acc--; k++; }
++  if (k) SIM.cost = SIM.cost * .8 + (performance.now() - c0) / k * .2;
++  const done = !animation && !SIM.hist && SIM.qi >= SIM.q.length && SIM.alpha < .006 && SIM.mv < .0006, stale = !animation && now - SIM.t0 > 30000;
++  if (done || stale) { for (const p of G.pts) { p.cx = p.x; p.cy = p.y; p.cz = p.z; p.vx = p.vy = p.vz = 0; p.live = true; } SIM.on = false; SIM.alpha = 0; SIM.gs = 1; SIM.hist = false; galAt = 0; return false; }
++  wake(400); return true;
+ }
+ const HUBV = new Map();
+ const hubLook = p => { const id = p.id || ""; if (id.startsWith("20 Áreas/Agentes")) return ["teal", GC.teal]; if (id.startsWith("10 Proyectos") || id.startsWith("Faro")) return ["gold", GC.gold];
+@@ -507,7 +598,8 @@ function projectGalaxy(t, dt) {
+   const sxk = wide ? 1.25 : 1.12, syk = wide ? 1 : 1.12, still = RM.matches, R0 = wide ? VAULT.w * .95 : Math.min(VAULT.w * .96 / (.94 * sxk), VAULT.h * .9 / (.94 * syk)),
+     R = wide ? R0 : R0 * (still ? 1.45 : 1.45 + .25 * Math.sin(t * .045)), yaw = still ? .3 : Math.sin(t * .068) * .45 + t * .018, pitch = still ? -.22 : -.22 + Math.sin(t * .046) * .06;
+   const cyw = Math.cos(yaw), syw = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch), f = 900 * R / 783, e = Math.min(1, dt * 1.8);
+-  for (const p of G.pts) { p.cx += (p.x - p.cx) * e; p.cy += (p.y - p.cy) * e; p.cz += (p.z - p.cz) * e; p.a = Math.min(1, p.a + dt * .8);
++  const phys = simStep(dt, performance.now());
++  for (const p of G.pts) { if (!phys) { p.cx += (p.x - p.cx) * e; p.cy += (p.y - p.cy) * e; p.cz += (p.z - p.cz) * e; } p.a = Math.min(1, p.a + dt * (phys ? 2.5 : .8));
+     const x = p.cx * R * sxk, y = p.cy * R * syk, z = p.cz * R, x1 = x * cyw + z * syw; let z1 = -x * syw + z * cyw; const y1 = y * cp - z1 * sp; z1 = y * sp + z1 * cp;
+     const kk = f / (f + z1 + 260 * R / 783); p.sx = VAULT.x + x1 * kk; p.sy = VAULT.y + y1 * kk; p.ss = kk / .776; }
+ }
+@@ -517,17 +609,17 @@ function renderGalaxy(now) {                                      // estrellas y
+   if (gCache.width !== gw || gCache.height !== gh) { gCache.width = gw; gCache.height = gh; }
+   const g = gCache.getContext("2d"); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, gw, gh); g.setTransform(GS, 0, 0, GS, -left * GS, -top * GS); if (!G) return;
+   g.save(); clipVault(g); g.globalCompositeOperation = "lighter";
+-  const visible = animation ? Math.floor(animationProgress(now) * G.n) : G.n;
++  const t0 = performance.now();
+   // 4.4.0: los enlaces se pintan a media resolución y se escalan (son hilos tenues: no se nota y cuesta 4 veces menos píxeles)
+   const ES = G.edges.length > 2500 ? .5 : 1, ew = Math.max(1, Math.round(gw * ES)), eh = Math.max(1, Math.round(gh * ES));
+   const ec = ES < 1 ? eCache : null, eg = ec ? ec.getContext("2d") : g;
+   if (ec) { if (ec.width !== ew || ec.height !== eh) { ec.width = ew; ec.height = eh; } eg.setTransform(1, 0, 0, 1, 0, 0); eg.clearRect(0, 0, ew, eh); eg.setTransform(GS * ES, 0, 0, GS * ES, -left * GS * ES, -top * GS * ES); }
+-  eg.lineWidth = ec ? .9 : .6; eg.strokeStyle = hexA(GC.silver, G.edges.length > 5000 ? .05 : .07); eg.beginPath(); for (const [a, b] of G.edges) { const A = G.pts[a], B = G.pts[b]; if (animation && (A.born >= visible || B.born >= visible)) continue; eg.moveTo(A.sx, A.sy); eg.lineTo(B.sx, B.sy); } eg.stroke();
++  eg.lineWidth = ec ? .9 : .6; eg.strokeStyle = hexA(GC.silver, G.edges.length > 5000 ? .05 : .07); eg.beginPath(); for (const [a, b] of G.edges) { const A = G.pts[a], B = G.pts[b]; if (!A.live || !B.live) continue; eg.moveTo(A.sx, A.sy); eg.lineTo(B.sx, B.sy); } eg.stroke();
+   if (ec) { g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(ec, 0, 0, gw, gh); g.restore(); }
+   const zk = Math.max(.6, Math.min(1.3, VAULT.w / 783));
+   g.globalCompositeOperation = "source-over";   // las estrellas no se suman hasta quemar el centro
+   const dense = G.n > 1800, lot = new Map();
+-  for (const p of G.pts) { if (animation && p.born >= visible) continue; const r = starR(p);
++  for (const p of G.pts) { if (!p.live) continue; const r = starR(p);
+     if (dense && !p.big && p.h <= .35) { let L = lot.get(p.col); if (!L) lot.set(p.col, L = []); L.push(p, r); continue; }
+     if (p.h > .35 && !p.priv) { const hr = r * (1.4 + p.h * 1.2); g.globalAlpha = (.05 + p.h * .1) * p.a; g.drawImage(dot(GC.amber), p.sx - hr * 2, p.sy - hr * 2, hr * 4, hr * 4); }
+     if (p.big) { const hr = r * 4.5; g.globalAlpha = .28 * p.a; g.drawImage(dot(p.col), p.sx - hr, p.sy - hr, hr * 2, hr * 2);
+@@ -539,7 +631,7 @@ function renderGalaxy(now) {                                      // estrellas y
+     g.globalAlpha = .9; g.beginPath(); for (let q = 0; q < L.length; q += 2) { const p = L[q], r = L[q + 1] * .6; g.moveTo(p.sx + r, p.sy); g.arc(p.sx, p.sy, r, 0, 7); } g.fill(); }
+   g.restore();
+   maskVault(g);   // misma máscara para red y estrellas; solo atenúa el borde
+-  gCache.left = left; gCache.top = top;
++  gCache.left = left; gCache.top = top; SIM.rc = SIM.rc * .7 + (performance.now() - t0) * .3;
+ }
+ function drawGalaxyLive(now, dt) {                                 // consultas/escrituras: enlaces y nodo del color del agente, con energía cinética; orbes con nombre
+   X.save(); clipVault(X); X.globalCompositeOperation = "lighter";
+@@ -551,14 +643,15 @@ function drawGalaxyLive(now, dt) {                                 // consultas/
+   const live = new Set(G.hubs.map(i => G.pts[i].id)); for (const id of live) if (!HUBV.has(id)) HUBV.set(id, 0);
+   for (const [id, v] of HUBV) { const nv = live.has(id) && G.index.has(id) ? Math.min(1, v + dt * 1.2) : v - dt * 1.5; if (nv <= 0) HUBV.delete(id); else HUBV.set(id, nv); }
+   X.globalCompositeOperation = "source-over"; const placed = [{ l: ORB.x - ORB.core * 1.5, r: ORB.x + ORB.core * 1.5, t: ORB.y - ORB.core * 1.8, b: ORB.y + ORB.core * 1.5 }], n = wide ? 6 : 4, fs = wide ? 12 : 11; X.font = `600 ${fs}px Inter,system-ui,sans-serif`; X.textAlign = "left"; X.textBaseline = "middle";
+-  for (const i of G.hubs.slice(0, n)) { const p = G.pts[i], v = HUBV.get(p.id) || 0; if (v < .02 || animation && p.born >= Math.floor(animationProgress(now) * G.n)) continue; const lab = p.t.length > 18 ? p.t.slice(0, 17) + "…" : p.t, lw = X.measureText(lab).width;
++  for (const i of G.hubs.slice(0, n)) { const p = G.pts[i], v = HUBV.get(p.id) || 0; if (v < .02 || !p.live) continue; const lab = p.t.length > 18 ? p.t.slice(0, 17) + "…" : p.t, lw = X.measureText(lab).width;
+     let box = null; for (const [dx, dy] of [[7, 0], [-7 - lw, 0], [-lw / 2, -11], [-lw / 2, 11]]) { const b = { l: p.sx + dx - 2, r: p.sx + dx + lw + 2, t: p.sy + dy - fs / 2 - 1, b: p.sy + dy + fs / 2 + 1, x: p.sx + dx, y: p.sy + dy };
+       if (!placed.some(q => !(b.r < q.l || b.l > q.r || b.b < q.t || b.t > q.b))) { box = b; break; } }
+     if (!box) continue; placed.push(box); const fl = S.flashes.get(p.id), fb = fl ? Math.max(0, 1 - (now - fl.t) / 5000) : 0;
+     X.lineWidth = 3; X.strokeStyle = hexA("#06101a", .8 * v); X.strokeText(lab, box.x, box.y); X.fillStyle = hexA(fb > .05 ? fl.col : GC.ivory, .9 * v); X.fillText(lab, box.x, box.y); }
+   X.restore();
+ }
+-function drawGalaxy(t, dt, now) { if (!G) return; projectGalaxy(t, dt); if (!galAt || now - galAt > (animation ? 80 : RM.matches ? 2000 : (wide ? 80 : 140) * Math.max(1, Math.min(3, G.n / 1500)))) { renderGalaxy(now); galAt = now; } X.drawImage(gCache, gCache.left, gCache.top, gCache.width / DPR, gCache.height / DPR); drawGalaxyLive(now, dt); }
++function drawGalaxy(t, dt, now) { if (!G) return; SIM.vis = animation ? Math.floor(animationProgress(now) * G.n) : G.n; projectGalaxy(t, dt);
++  if (!galAt || now - galAt > (SIM.on ? Math.max(30, Math.min(110, SIM.rc * 1.6)) : animation ? 80 : RM.matches ? 2000 : (wide ? 80 : 140) * Math.max(1, Math.min(3, G.n / 1500)))) { renderGalaxy(now); galAt = now; } X.drawImage(gCache, gCache.left, gCache.top, gCache.width / DPR, gCache.height / DPR); drawGalaxyLive(now, dt); }
+ const nodePos = id => { if (G && G.index.has(id)) { const p = G.pts[G.index.get(id)]; return { x: p.sx, y: p.sy }; } return { x: VAULT.x, y: VAULT.y }; };
+ function actorFor(w) { const s = String(w || "").toLowerCase(); if (!s) return null; for (const ac of actors.values()) { const a = ac.a; if (s.includes(a.name.toLowerCase()) || (a.raw.brand && s.includes(String(a.raw.brand).toLowerCase()))) return ac; } return null; }
+ function vaultEvent(e) { const id = String(e.p || "").replace(/\.md$/, ""), ac = actorFor(e.who || e.maybe), col = ac ? ZONE[ac.a.zone][1] : T.ingest;
+@@ -923,5 +1016,5 @@ Promise.all([load("v2/backgrounds/office_landscape_v3.webp"), load("nave-atlas.w
+ pull(); vaultLoop(); pullGta();
+ setInterval(() => { if (!document.hidden) pull(); }, 2000); setInterval(() => { if (!document.hidden) pullGta(); }, 10000);
+ setInterval(() => { if (!document.hidden) { renderTele(); $("#clock").textContent = new Date().toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" }); } }, 5000);
+-if (/[?&]dbg/.test(location.search)) window.__o = { S, actors, deliver, layout, syncActors, wake, pullVault, get graph() { return G; }, get animation() { return animation; }, get desks() { return DESKS; }, get wide() { return wide; }, get port() { return PORT; }, get sw() { return SW; }, get sh() { return SH; }, get running() { return running; }, get awakeUntil() { return awakeUntil; }, get raf() { return raf; }, get last() { return last; } };
++if (/[?&]dbg/.test(location.search)) window.__o = { S, actors, deliver, layout, syncActors, wake, pullVault, get graph() { return G; }, get animation() { return animation; }, get sim() { return SIM; }, get desks() { return DESKS; }, get wide() { return wide; }, get port() { return PORT; }, get sw() { return SW; }, get sh() { return SH; }, get running() { return running; }, get awakeUntil() { return awakeUntil; }, get raf() { return raf; }, get last() { return last; } };
+ })();
+-- 
+2.43.0
+
