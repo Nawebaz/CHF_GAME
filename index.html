@@ -6666,7 +6666,7 @@ var IS_MOB=(matchMedia&&matchMedia('(pointer:coarse)').matches)||innerWidth<700;
 setTimeout(()=>{ if(!META.introSeen && phase==='title' && !IS_MOB) playIntro(); },500);
 $('#btnIntro').onclick=()=>{ AU.sfx('tap'); playIntro(); };
 // códigos promocionales: cada uno se canjea una vez por dispositivo
-const CODES={ colibri:{ pts:1000, msg:'+1000 de jubilación. Vuela, colibrí.' } };
+const CODES={ colibri:{ pts:1000, msg:'+1000 de jubilación. Vuela, colibrí.' }, lamumi:{ pts:1000, msg:'+1000 de jubilación. Málaga queda niquelada: esto va por la cuadrilla de la escoba.' } };
 const CR_A={tapa:300,media:600,racion:1000,ronda:2000}, CR_W=['croqueta','torrija','paella','gazpacho','churro','pestino','tortilla','salmorejo','boqueron','pringa','migas','flamenquin','espeto','caracoles','fabada','rebujito'];
 function crCode(k){ for(const a in CR_A){ if(k.endsWith(a)){ const r=crBase(k.slice(0,-a.length),a); if(r) return {s:r,pts:CR_A[a]}; } } const r=crBase(k,''); return r?{s:r,pts:500}:null; } function crBase(k,a){ for(const w of CR_W){ if(k.length>w.length+2&&k.endsWith(w)){ const s=k.slice(0,-w.length); if(!/^[a-z0-9]{3,18}$/.test(s)) return null; let h=7; for(const ch of s+a) h=(h*31+ch.charCodeAt(0))>>>0; return CR_W[h%CR_W.length]===w?s:null; } } return null; } /* código de creador: nombre+plato (el plato sale del nombre, ver tools/codigo_creador.py) */
 $('#btnCodes').onclick=()=>{ AU.sfx('tap'); openSheet(`<h2 style="margin:6px 0 4px">Códigos</h2><p class="kicker" style="margin:0 0 10px">Si alguien te ha pasado un código, escríbelo aquí.</p>
