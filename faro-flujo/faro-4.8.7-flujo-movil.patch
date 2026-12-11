@@ -1,0 +1,178 @@
+From 628700dfa96e4f37afe3d819b5d289914cf493ec Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 11 Dec 2026 06:28:20 +0000
+Subject: [PATCH] =?UTF-8?q?Faro=204.8.7:=20Flujo=20en=20el=20m=C3=B3vil,?=
+ =?UTF-8?q?=20detr=C3=A1s=20de=20la=20b=C3=B3veda?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+---
+ RELEASE-NOTES.md |  8 ++++++
+ VERSION          |  2 +-
+ web/flujo.js     | 70 +++++++++++++++++++++++++++++++++++++++++++++++-
+ web/oficina.html |  4 +--
+ web/oficina.js   |  7 +++++
+ 5 files changed, 87 insertions(+), 4 deletions(-)
+
+diff --git a/RELEASE-NOTES.md b/RELEASE-NOTES.md
+index 35d5c1f..149491d 100644
+--- a/RELEASE-NOTES.md
++++ b/RELEASE-NOTES.md
+@@ -1,5 +1,13 @@
+ ## 2026.12.03-estelar-v4.6.8 (auditoría)
+ 
++## 2026.12.11-estelar-v4.8.7 · Flujo en el móvil, detrás de la bóveda
++
++- En vertical (móvil), el Flujo ocupa todo el ventanal de la nave, por detrás de las estrellas de la bóveda. En horizontal no cambia nada.
++- Sin lluvia: solo el código real que llega, tecleado en directo con los colores del Terminal del Mac. Las líneas salen enteras; si no caben, siguen en la fila de abajo con una pequeña sangría.
++- Cada línea tiene su propia opacidad, que va y viene despacio entre el 30 % y el 80 %, sin ritmo fijo; la línea que se escribe va al 80 %.
++- Interactúa con la nave: cuando empieza la línea de un agente que está en su mesa, su luz viaja al orbe; si la línea nombra una nota de la bóveda, la estrella se enciende y un hilo de luz va de la línea a ella; los commits dejan una onda tenue.
++- Con «reducir movimiento» las líneas aparecen enteras, sin tecleo.
++
+ ## 2026.12.10-estelar-v4.8.6 · El Mac siempre llega a Faro
+ 
+ - Gancho de Claude Code (`tools/faro-gancho.py`) a prueba de cortes:
+diff --git a/VERSION b/VERSION
+index 0d7991c..82e8c65 100644
+--- a/VERSION
++++ b/VERSION
+@@ -1 +1 @@
+-2026.12.10-estelar-v4.8.6
++2026.12.11-estelar-v4.8.7
+diff --git a/web/flujo.js b/web/flujo.js
+index b547304..580f773 100644
+--- a/web/flujo.js
++++ b/web/flujo.js
+@@ -62,6 +62,7 @@ function feed(ev, instant) {
+     if (e.lines && e.lines.length) { const code = e.lines.join(" ").replace(/\s+/g, ""); if (code.length > 20) F.pool = (code + F.pool).slice(0, 1200);
+       if (!RM.matches) for (const l of e.lines.slice(0, 3)) F.streams.push({ x: Math.floor(Math.random() * Math.max(1, F.cols.length)), y: -F.lh, s: l.replace(/\s+/g, " ").trim().slice(0, 40), v: 1.4 + Math.random() }); }
+     F.last = Math.max(F.last, Date.now()); F.n++;
++    if (!WIDE.matches) fondoFeed(e, ls, instant);
+   }
+   const keep = Math.ceil(F.H / F.lh) + 40; if (F.log.length > keep) F.log.splice(0, F.log.length - keep);
+   if (F.pend.length > 400) { F.log.push(...F.pend.splice(0, F.pend.length - 200).map(l => ({ ...l, n: l.s.length }))); }
+@@ -69,7 +70,7 @@ function feed(ev, instant) {
+ }
+ 
+ async function pull() {
+-  if (document.hidden || !WIDE.matches) return;
++  if (document.hidden) return;   // 4.8.7: también en vertical, para el fondo de código de la nave
+   try {
+     const r = await fetch(`api/flujo?since=${F.seq}`, { cache: "no-store" }); if (!r.ok) throw Error(r.status);
+     const d = await r.json(), first = !F.seq;
+@@ -119,6 +120,73 @@ function draw() {
+   X.globalAlpha = 1;
+   if (!F.log.length && !F.pend.length) { X.font = FONT(400); X.fillStyle = SY.ok; X.fillText("➜ ", 4, H - 4 - F.lh); X.fillStyle = SY.time; X.fillText("esperando actividad…", 4 + cw * 2, H - 4 - F.lh); }
+ }
++/* ── 4.8.7 · Fondo de código en vertical (móvil): el Flujo detrás de las estrellas de la bóveda, en todo el ventanal.
++   Sin lluvia: solo el código real que llega, con los colores del Terminal, líneas enteras partidas en varias filas si no
++   caben, y cada fila con su propia opacidad, que va y viene despacio entre el 30 y el 80 %. La nave (oficina.js) lo pinta
++   bajo la galaxia llamando a window.faroFlujoFondo(ctx, ventanal, ahora, api) y le da las manos para tocar la escena:
++   api.agente(quién) → el agente de la mesa envía su luz al orbe; api.nota(ruta) → la estrella de esa nota se enciende
++   y devuelve dónde está, para tender un hilo desde la línea que se escribe hasta ella. ── */
++const FB = { log: [], pend: [], seed: 1, cpl: 40, fs: 10, lh: 13, w: 0, ripples: [], hilos: [], last: 0, lastAg: {} };
++function fondoFeed(e, ls, instant) {
++  const rows = ls.map((l, i) => ({ seg: l.seg, s: l.s, h: l.h, n: instant ? l.s.length : 0, ph: (FB.seed++ * 2.399) % 6.283, sp: .18 + ((FB.seed * 7) % 10) / 40,
++    ev: i === 0 ? e : null, fired: instant }));
++  (instant ? FB.log : FB.pend).push(...rows);
++  if (FB.pend.length > 300) FB.log.push(...FB.pend.splice(0, FB.pend.length - 150).map(r => ({ ...r, n: r.s.length, fired: true })));
++  if (FB.log.length > 220) FB.log.splice(0, FB.log.length - 220);
++}
++function wrapSeg(seg, cpl) {   // una línea de segmentos de color → filas de cpl caracteres como mucho, cortando entre palabras si se puede
++  const all = seg.map(x => x[0]).join(""), cuts = []; let pos = 0, w = cpl;
++  while (all.length - pos > w) { let cut = pos + w; const sp = all.lastIndexOf(" ", cut - 1); if (sp > pos + w * .45) cut = sp + 1; cuts.push(cut); pos = cut; w = cpl - 2; }
++  cuts.push(all.length);
++  const out = []; let a = 0, si = 0, off = 0;
++  for (const b of cuts) { const row = a ? [["  ", "#000", 0]] : []; let need = b - a;   // la continuación entra un poco
++    while (need > 0 && si < seg.length) { const [t, c, bo] = seg[si], take = t.slice(off, off + need); row.push([take, c, bo]); need -= take.length; off += take.length; if (off >= t.length) { si++; off = 0; } }
++    out.push(row); a = b; }
++  return out;
++}
++window.faroFlujoFondo = function (c, R, now, api) {
++  const k = Math.max(.8, Math.min(1.25, R.w / 360)), fs = Math.round(9.5 * k * 10) / 10, lh = Math.round(fs * 1.36), pad = Math.max(10 * k, R.w * .06);
++  c.font = `400 ${fs}px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace`; c.textBaseline = "top";
++  const cw = c.measureText("M").width || fs * .6, cpl = Math.max(18, Math.floor((R.w - pad * 2) / cw)), dt = FB.t ? Math.min(250, now - FB.t) : 16; FB.t = now;
++  // tecleo: en vivo, más deprisa si hay cola
++  let busy = false;
++  if (FB.pend.length) { busy = true; let cur = FB.log[FB.log.length - 1];
++    if (!cur || cur.n >= cur.s.length) { cur = FB.pend.shift(); FB.log.push(cur); }
++    cur.n = Math.min(cur.s.length, cur.n + (RM.matches ? cur.s.length : Math.max(1, Math.round(dt * .05 * (1 + FB.pend.length / 5))))); }
++  // de abajo arriba: filas partidas, hasta llenar el ventanal
++  const maxRows = Math.ceil((R.h - pad) / lh) + 1, rows = [];
++  for (let i = FB.log.length - 1; i >= 0 && rows.length < maxRows; i--) { const L = FB.log[i], vis = [], cut = L.n; let acc = 0;
++    for (const [t, col, b] of L.seg) { if (acc >= cut) break; vis.push([t.slice(0, cut - acc), col, b]); acc += t.length; }
++    const wr = wrapSeg(vis, cpl); for (let j = wr.length - 1; j >= 0; j--) rows.unshift({ seg: wr[j], L, last: j === wr.length - 1 }); }
++  const y0 = R.y0 + R.h - pad - rows.length * lh, ts = now / 1000;
++  let cursor = null;
++  rows.forEach((r, i) => { const y = y0 + i * lh; if (y < R.y0 - lh) return;
++    const L = r.L, wave = .5 + .5 * Math.sin(ts * L.sp + L.ph) * Math.sin(ts * L.sp * .61 + L.ph * 1.7),   // va y viene, sin ritmo fijo
++      typing = L === FB.log[FB.log.length - 1] && L.n < L.s.length;
++    const top = Math.max(0, Math.min(1, (y - R.y0) / (R.h * .22)));   // arriba se deshace bajo el techo y el orbe
++    c.globalAlpha = (typing ? .8 : .3 + .5 * wave) * (.25 + .75 * top);
++    let x = R.x0 + pad;
++    for (const [t, col, b] of r.seg) { if (col === "#000") { x += t.length * cw; continue; } c.font = `${b || L.h && col === SY.txt ? 500 : 400} ${fs}px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace`;
++      c.fillStyle = col; c.fillText(t, x, y); x += t.length * cw; }
++    if (typing && r.last) cursor = { x, y: y + lh / 2 }; });
++  c.globalAlpha = 1;
++  // la línea que empieza toca la escena: el agente envía su luz y la nota de la bóveda se enciende, con un hilo hasta ella
++  const L = FB.log[FB.log.length - 1];
++  if (L && L.ev && !L.fired && api) { L.fired = true; const e = L.ev, col = BRAND[e.b] || SY.verb;
++    if (e.who && now - (FB.lastAg[e.who] || 0) > 4000) { FB.lastAg[e.who] = now; try { api.agente(e.who); } catch (x) {} }
++    let to = null; try { if (e.src === "boveda" || /\.md$/.test(e.text || "")) to = api.nota(e.text, col); } catch (x) {}
++    const at = cursor || { x: R.x0 + R.w / 2, y: R.y0 + R.h - pad };
++    if (to) FB.hilos.push({ x0: at.x, y0: at.y, x1: to.x, y1: to.y, col, t: now });
++    if (e.k === "commit" || e.src === "git") FB.ripples.push({ x: at.x, y: at.y, col, t: now }); }
++  // hilos (línea → estrella) y ondas de los commits, muy suaves
++  FB.hilos = FB.hilos.filter(h => now - h.t < 2600); FB.ripples = FB.ripples.filter(r => now - r.t < 3200);
++  for (const h of FB.hilos) { const a = 1 - (now - h.t) / 2600, g = c.createLinearGradient(h.x0, h.y0, h.x1, h.y1); g.addColorStop(0, h.col + "00"); g.addColorStop(1, h.col);
++    c.globalAlpha = .5 * a; c.strokeStyle = g; c.lineWidth = 1; c.beginPath(); c.moveTo(h.x0, h.y0); c.quadraticCurveTo((h.x0 + h.x1) / 2, Math.min(h.y0, h.y1) - 30 * k, h.x1, h.y1); c.stroke(); }
++  for (const r of FB.ripples) { const u = (now - r.t) / 3200; c.globalAlpha = .28 * (1 - u); c.strokeStyle = r.col; c.lineWidth = 1.2; c.beginPath(); c.arc(r.x, r.y, 8 * k + u * R.w * .7, 0, 7); c.stroke(); }
++  c.globalAlpha = 1;
++  return busy || FB.hilos.length > 0 || FB.ripples.length > 0;
++};
++
+ let prev = 0;
+ function frame(t) {
+   requestAnimationFrame(frame);
+diff --git a/web/oficina.html b/web/oficina.html
+index 37437a5..a76263f 100644
+--- a/web/oficina.html
++++ b/web/oficina.html
+@@ -34,6 +34,6 @@
+ <script src="sprites-anim.js?v=1"></script>
+ <script src="voz-estado.js?v=1"></script>
+ <script src="sprites-modelador3d.js?v=1"></script>
+-<script src="oficina.js?v=483"></script>
+-<script src="flujo.js?v=2"></script>
++<script src="oficina.js?v=487"></script>
++<script src="flujo.js?v=3"></script>
+ </body></html>
+diff --git a/web/oficina.js b/web/oficina.js
+index 107cc35..f4d6be2 100644
+--- a/web/oficina.js
++++ b/web/oficina.js
+@@ -988,6 +988,11 @@ const IDLE_FPS = 8, BUSY_FPS = PAL_MOBILE ? 24 : 30;   // iPhone (27 nov): en re
+ const kick = () => { if (!raf && running && ready) raf = requestAnimationFrame(frame); };
+ const idle = () => { if (PAL_MOBILE && !RM.matches && !idleT && running && (G || (palImage.complete && palImage.naturalWidth)))   // móvil en reposo: latido lento, no wake() perpetuo
+   idleT = setTimeout(() => { idleT = 0; kick(); }, Math.max(10, 1000 / IDLE_FPS - (performance.now() - last))); };
++/* 4.8.7 · manos que la nave le presta al Flujo de fondo (flujo.js): una línea nueva hace que su agente envíe luz al orbe
++   y que la nota de la bóveda que nombra se encienda; devuelve dónde está la estrella para tender el hilo hasta ella. */
++const FAPI = { agente: who => { const ac = actorFor(who); if (ac && ac.ph === "work") deliver(ac.id, "flujo"); return ac ? ZONE[ac.a.zone][1] : null; },
++  nota: (p, col) => { if (!G) return null; const raw = String(p || "").trim(); let id = raw.replace(/\.md$/, ""); if (!G.index.has(id)) { const m = raw.match(/(\S+)\.md\b/); id = m ? m[1] : id; } if (!G.index.has(id)) return null;
++    S.flashes.set(id, { t: performance.now(), col: col || T.ingest, k: "write" }); return nodePos(id); } };
+ function wake(ms = 2500) { awakeUntil = Math.max(awakeUntil, performance.now() + (RM.matches ? 100 : Number.isFinite(ms) ? ms : 2500)); kick(); }
+ function frame(ts) {
+   raf = 0; if (!running) return; if (ts < awakeUntil) kick();
+@@ -995,6 +1000,8 @@ function frame(ts) {
+   const t = ts / 1000, dt = lt ? Math.min(.1, t - lt) : 0; lt = t; const now = performance.now();
+   X.setTransform(DPR, 0, 0, DPR, 0, 0); X.globalAlpha = 1; X.globalCompositeOperation = "source-over";
+   X.drawImage(bgCache, 0, 0, SW, SH);
++  if (!wide && window.faroFlujoFondo && PORT.w > 0) { X.save(); rr(X, PORT.x0, PORT.y0, PORT.w, PORT.h, PORT.r); X.clip();   // 4.8.7: el Flujo, detrás de la bóveda
++    try { if (window.faroFlujoFondo(X, PORT, now, FAPI)) wake(400); } catch (e) { /* el fondo nunca tumba la nave */ } X.restore(); X.globalAlpha = 1; }
+   drawGalaxy(t, dt, now);
+   drawFloor(dt); syncActors(); drawEmptyDesks(dt); const focus = drawAgents(t, dt, now); drawParts(dt); drawOrb(t, dt, focus);
+   if (PAL_MOBILE) idle(); else if (!RM.matches && !palVideo.paused) wake();   // escritorio: como hasta ahora (vídeo del palantír en el lienzo)
+-- 
+2.43.0
+
