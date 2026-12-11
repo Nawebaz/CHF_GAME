@@ -1,0 +1,67 @@
+From f499953971c975871c017be8f10476924a37627d Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 11 Dec 2026 06:32:18 +0000
+Subject: [PATCH] =?UTF-8?q?Faro=204.8.8:=20Flujo=20con=20l=C3=ADneas=20ent?=
+ =?UTF-8?q?eras=20(400=20columnas)?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+---
+ RELEASE-NOTES.md    | 4 ++++
+ VERSION             | 2 +-
+ faro.py             | 2 +-
+ tests/test_flujo.py | 5 +++++
+ 4 files changed, 11 insertions(+), 2 deletions(-)
+
+diff --git a/RELEASE-NOTES.md b/RELEASE-NOTES.md
+index 149491d..c0712b9 100644
+--- a/RELEASE-NOTES.md
++++ b/RELEASE-NOTES.md
+@@ -1,3 +1,7 @@
++## 2026.12.11-estelar-v4.8.8 · Flujo: líneas enteras
++
++- El servidor ya no recorta cada línea del Flujo a 140 caracteres: ahora llegan hasta 400. En el móvil se leen enteras, partidas en varias filas; el panel horizontal sigue cortándolas a su ancho, como antes.
++
+ ## 2026.12.03-estelar-v4.6.8 (auditoría)
+ 
+ ## 2026.12.11-estelar-v4.8.7 · Flujo en el móvil, detrás de la bóveda
+diff --git a/VERSION b/VERSION
+index 82e8c65..2c473bb 100644
+--- a/VERSION
++++ b/VERSION
+@@ -1 +1 @@
+-2026.12.11-estelar-v4.8.7
++2026.12.11-estelar-v4.8.8
+diff --git a/faro.py b/faro.py
+index fcc311d..b6e7be7 100644
+--- a/faro.py
++++ b/faro.py
+@@ -3084,7 +3084,7 @@ def c_github_activity():
+ # repositorios vigilados (locales y remotos), ediciones sin confirmar en esos repositorios, parches de Codex en el PC y
+ # lo que manden los ganchos de Claude Code (POST /api/flujo). Todo queda en memoria: 600 eventos, sin escribir a disco.
+ FLUJO = {"ev": [], "seq": 0, "ag": None, "git": {}, "loc": {}, "codex": set(), "rate": {}}
+-FLUJO_MAX, FLUJO_LINES, FLUJO_COLS, FLUJO_VIEJO = 600, 40, 140, 1800
++FLUJO_MAX, FLUJO_LINES, FLUJO_COLS, FLUJO_VIEJO = 600, 40, 400, 1800   # 4.8.8: 400 columnas; el móvil parte las líneas en filas y el panel horizontal las corta él mismo a su ancho
+ _FLUJO_SECRET = re.compile(r"(gh[pousr]_[A-Za-z0-9]{20,}|github_pat_\w{20,}|sk-[A-Za-z0-9_-]{16,}|xox[abp]-[\w-]{10,}|AKIA[0-9A-Z]{16}|"
+                            r"(?i:(?:pass(?:word)?|passwd|secret|token|api[_-]?key|app_password)\s*[\"']?\s*[:=]\s*)[\"']?[^\s\"',;]{4,})")
+ FLUJO_WHO = [(r"claude|anthropic", "claude"), (r"codex|openai|chatgpt|\bgpt\b", "gpt"), (r"hermes", "hermes"), (r"strata|ollama|nemo", "strata"),
+diff --git a/tests/test_flujo.py b/tests/test_flujo.py
+index d4d1161..8f0578c 100644
+--- a/tests/test_flujo.py
++++ b/tests/test_flujo.py
+@@ -29,6 +29,11 @@ class Flujo(unittest.TestCase):
+         self.assertNotIn("abcdef123456", " ".join(ls)); self.assertNotIn("a" * 30, " ".join(ls)); self.assertEqual(ls[1], "x = 1")
+         self.assertEqual(m.FLUJO["ev"][0]["b"], "claude")
+ 
++    def test_lineas_largas_llegan_enteras(self):   # 4.8.8: el fondo del móvil las parte en filas; no se recortan a 140
++        m = self.m; larga = "x = " + "a" * 300
++        m.flujo_add("gancho", "Claude · PC", "edita", "f.py", [larga, "y" * 500])
++        ls = m.FLUJO["ev"][0]["lines"]; self.assertEqual(ls[0], larga); self.assertEqual(len(ls[1]), 401); self.assertTrue(ls[1].endswith("…"))
++
+     def test_informe_sale_una_vez(self):
+         m = self.m
+         r = {"id": "claude-faro-flujo", "name": "Claude · Faro · flujo", "state": "run", "task": "Panel Matrix", "action": "code", "src_at": m.iso(m.now() - m.dt.timedelta(minutes=5)), "say": "Empiezo"}
+-- 
+2.43.0
+
