@@ -1,0 +1,133 @@
+From b37ba9f6b7b061b5bef2630a2671085e98d31022 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 11 Dec 2026 10:18:27 +0000
+Subject: [PATCH] Faro 4.8.9: emojis de actividad en la nave
+
+---
+ RELEASE-NOTES.md |  6 ++++++
+ VERSION          |  2 +-
+ web/flujo.js     |  1 +
+ web/oficina.css  |  4 ++++
+ web/oficina.html |  6 +++---
+ web/oficina.js   | 28 +++++++++++++++++++++++++++-
+ 6 files changed, 42 insertions(+), 5 deletions(-)
+
+diff --git a/RELEASE-NOTES.md b/RELEASE-NOTES.md
+index c0712b9..3a5b022 100644
+--- a/RELEASE-NOTES.md
++++ b/RELEASE-NOTES.md
+@@ -1,3 +1,9 @@
++## 2026.12.11-estelar-v4.8.9 · Emojis de actividad en la nave
++
++- Cada agente de la nave lleva al principio de su chip uno o varios emojis con lo que está haciendo: ✏️ edita, ⚙️ ejecuta, 👀 lee, 📦 commit, 🧪 pruebas, 🚀 publica, 🌌 bóveda, 🎨 imagen, 🎬 vídeo, 🔍 revisa, 🩹 arregla, 💭 piensa, ✋ te necesita, ⚠️ fallo…
++- Salen de lo último que hizo en el Flujo (los últimos 3 minutos), de su tarea y de su zona. Cambian en cuanto cambia su actividad.
++- En horizontal se ven juntos (tres como mucho); en el móvil el chip es estrecho y rotan de uno en uno cada 2,6 s. Con «reducir movimiento», no rotan.
++
+ ## 2026.12.11-estelar-v4.8.8 · Flujo: líneas enteras
+ 
+ - El servidor ya no recorta cada línea del Flujo a 140 caracteres: ahora llegan hasta 400. En el móvil se leen enteras, partidas en varias filas; el panel horizontal sigue cortándolas a su ancho, como antes.
+diff --git a/VERSION b/VERSION
+index 2c473bb..a84b8c0 100644
+--- a/VERSION
++++ b/VERSION
+@@ -1 +1 @@
+-2026.12.11-estelar-v4.8.8
++2026.12.11-estelar-v4.8.9
+diff --git a/web/flujo.js b/web/flujo.js
+index 580f773..342779c 100644
+--- a/web/flujo.js
++++ b/web/flujo.js
+@@ -63,6 +63,7 @@ function feed(ev, instant) {
+       if (!RM.matches) for (const l of e.lines.slice(0, 3)) F.streams.push({ x: Math.floor(Math.random() * Math.max(1, F.cols.length)), y: -F.lh, s: l.replace(/\s+/g, " ").trim().slice(0, 40), v: 1.4 + Math.random() }); }
+     F.last = Math.max(F.last, Date.now()); F.n++;
+     if (!WIDE.matches) fondoFeed(e, ls, instant);
++    try { dispatchEvent(new CustomEvent("faro-flujo", { detail: e })); } catch (x) {}   // 4.8.9: la nave pone el emoji de lo que hace cada agente
+   }
+   const keep = Math.ceil(F.H / F.lh) + 40; if (F.log.length > keep) F.log.splice(0, F.log.length - keep);
+   if (F.pend.length > 400) { F.log.push(...F.pend.splice(0, F.pend.length - 200).map(l => ({ ...l, n: l.s.length }))); }
+diff --git a/web/oficina.css b/web/oficina.css
+index f2ced60..a7d4330 100644
+--- a/web/oficina.css
++++ b/web/oficina.css
+@@ -56,6 +56,10 @@ button{-webkit-appearance:none;appearance:none;-webkit-tap-highlight-color:trans
+ .agent.side{transform:none;align-items:flex-start;text-align:left;padding:4px 9px;min-height:44px}
+ .agent.need{border-color:var(--att);box-shadow:0 0 0 2px rgba(255,181,107,.45)}
+ .agent .cloud{font-size:11px;margin-right:2px}
++.agent .emo{display:inline-block;margin-right:4px;font-size:1.05em;line-height:1;letter-spacing:1px;font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif}
++.agent .emo.in{animation:emoIn .35s ease-out}
++@keyframes emoIn{from{opacity:0;transform:translateY(3px) scale(.8)}to{opacity:1;transform:none}}
++@media (prefers-reduced-motion:reduce){.agent .emo.in{animation:none}}
+ #overflow{position:absolute;right:var(--m);top:8px;max-width:min(320px,80%);max-height:70%;overflow:auto;z-index:2}
+ #demo{position:absolute;left:var(--m);top:8px;padding:4px 10px;border-radius:var(--r-chip);background:var(--att);color:var(--bg900);font:700 11px var(--ui)}
+ .panel{background:rgba(22,32,30,.94);border:1px solid var(--bg700);border-radius:var(--r-panel);box-shadow:var(--sh-panel);padding:10px 12px}
+diff --git a/web/oficina.html b/web/oficina.html
+index a76263f..c776db8 100644
+--- a/web/oficina.html
++++ b/web/oficina.html
+@@ -4,7 +4,7 @@
+ <meta name="theme-color" content="#080F1B">
+ <title>Faro · La oficina</title>
+ <link rel="icon" href="icon.svg">
+-<link rel="stylesheet" href="oficina.css?v=471">
++<link rel="stylesheet" href="oficina.css?v=489">
+ </head><body>
+ <header id="hdr">
+   <a class="btn" href="/" aria-label="Volver a Faro">← Faro</a>
+@@ -34,6 +34,6 @@
+ <script src="sprites-anim.js?v=1"></script>
+ <script src="voz-estado.js?v=1"></script>
+ <script src="sprites-modelador3d.js?v=1"></script>
+-<script src="oficina.js?v=487"></script>
+-<script src="flujo.js?v=3"></script>
++<script src="oficina.js?v=489"></script>
++<script src="flujo.js?v=4"></script>
+ </body></html>
+diff --git a/web/oficina.js b/web/oficina.js
+index f4d6be2..71d556e 100644
+--- a/web/oficina.js
++++ b/web/oficina.js
+@@ -266,6 +266,32 @@ function renderSide() {
+       <div class="row"><span>Estado</span><b>${esc(vt || "en reposo")}</b></div><div class="row"><span>Hoy</span><b>${S.voz.today ?? "–"} audios</b></div></div>`;
+ }
+ 
++/* ── 4.8.9 · emojis de actividad: lo que hace cada agente, de un vistazo, al principio de su chip. Salen de lo último que
++   hizo en el Flujo (edita, ejecuta, lee, commit…), de su tarea y de su zona. En horizontal caben juntos; en el móvil, el chip
++   es estrecho y rotan de uno en uno cada pocos segundos. Más con menos: tres como mucho. ── */
++const FLX = new Map();   // quién, en minúsculas → último evento suyo en el Flujo
++addEventListener("faro-flujo", ev => { const e = ev.detail || {}; if (!e.who) return; const w = String(e.who).toLowerCase(); FLX.delete(w);
++  FLX.set(w, { k: e.k, text: `${e.text || ""} ${(e.lines || []).slice(0, 2).join(" ")}`.toLowerCase().replace(/\S*[\/.]\S*/g, " "), t: (+e.t || Date.now() / 1000) * 1000 });
++  if (FLX.size > 60) FLX.delete(FLX.keys().next().value); clearTimeout(emoTick._t); emoTick._t = setTimeout(() => emoTick(false), 120); });
++const EMO_Z = { codigo: "💻", edicion: "🎬", pensar: "💭", web: "🌐", escribir: "✍️", correo: "✉️", sistema: "🛠️", skills: "🧩", gta: "🚗", voz: "🎙️" };
++const EMO_K = { edita: "✏️", escribe: "✏️", crea: "✨", ejecuta: "⚙️", lee: "👀", commit: "📦", borra: "🗑️", termina: "✅", busca: "🔎", entra: "👋", sale: "👋" };
++const EMO_T = [[/\b(tests?|pytest|pruebas?)\b/, "🧪"], [/publica|release|despleg|\bpush\b/, "🚀"], [/b[oó]veda|obsidian|\bnotas?\b/, "🌌"], [/\b3d\b|modela|blender/, "🧊"],
++  [/anima|remotion/, "🎞️"], [/imagen|sprite|dibuj|ilustra|krita|emoji/, "🎨"], [/v[ií]deo|clip|render|montaje/, "🎬"], [/revis|audit|repasa/, "🔍"],
++  [/arregl|\bbug|fallo|error/, "🩹"], [/investiga|busca/, "🔎"], [/\bvoz\b|audio|narra/, "🎙️"], [/instala|configura|actualiza/, "🛠️"], [/correo|email|gmail/, "✉️"]];
++function emojisDe(a) { const o = [], add = x => { if (x && !o.includes(x)) o.push(x); };
++  if (a.needsUser) add("✋"); if (a.status === "bad") add("⚠️");
++  const nm = String(a.name || "").toLowerCase(); let fx = null; if (nm) for (const [w, v] of FLX) if (w.includes(nm) && (!fx || v.t > fx.t)) fx = v;
++  if (fx && Date.now() - fx.t < 180e3) { if (!/^(entra|sale)$/.test(fx.k) || Date.now() - fx.t < 20e3) add(EMO_K[fx.k]);   // el saludo, solo al llegar
++    for (const [re, em] of EMO_T) if (re.test(fx.text)) { add(em); break; } }
++  const t = `${a.task || ""} ${a.step || ""} ${a.what || ""}`.toLowerCase(); for (const [re, em] of EMO_T) if (o.length < 3 && re.test(t)) add(em);
++  add(EMO_Z[a.zone] || "💻"); return o.slice(0, 3); }
++let emoI = 0;
++const emoAhora = a => { const l = emojisDe(a); return wide ? l.join("") : l[(RM.matches ? 0 : emoI) % l.length]; };
++function emoTick(step) { if (step) emoI++;
++  for (const el of CHIPS.children) { const sp = el.querySelector(".emo"); if (!sp) continue; const ac = actors.get(el.dataset.agent), a = ac ? ac.a : S.agents.find(x => x.id === el.dataset.agent); if (!a) continue;
++    const v = emoAhora(a); if (sp.textContent !== v) { sp.textContent = v; sp.classList.remove("in"); void sp.offsetWidth; sp.classList.add("in"); } } }
++setInterval(() => { if (!document.hidden) emoTick(!wide && !RM.matches); }, 2600);
++
+ /* chips «nombre · motor» encima de cada mesa (HTML accesible, nunca imagen) */
+ function syncChips(shown) {
+   const ids = new Set(shown.map(a => a.id));
+@@ -276,7 +302,7 @@ function syncChips(shown) {
+     el.setAttribute("aria-label", `${a.name}, motor ${a.engine || "desconocido"}, ${roleLabel(a)}, ${a.project || "sin proyecto"}${a.pct != null ? ", " + Math.round(a.pct) + " por ciento" : ""}${a.needsUser ? ", te necesita" : ""}`);
+     const eng = a.engine && a.engine.toLowerCase() !== a.name.toLowerCase() ? ` <em>· ${esc(a.engine)}</em>` : "";
+     const l2 = a.sprite === "gpu" ? esc(a.task) : String(a.id).startsWith("sinaviso:") ? esc([a.what, String(a.task || "").split(" · ")[0]].filter(Boolean).join(" · ")) : `${esc(roleLabel(a))}${a.project ? " · " + esc(a.project) : ""}${a.pct != null ? ` <b>${Math.round(a.pct)}%</b>` : ""}`;   // la gráfica: carga, temperatura, ventiladores y procesos
+-    el.innerHTML = `<span class="l1">${a.cloud ? '<span class="cloud" aria-hidden="true">☁</span>' : ""}${esc(a.name)}${eng}</span><span class="l2">${l2}</span>${a.pct != null ? `<i class="pb" style="--p:${Math.max(3, Math.min(100, Math.round(a.pct)))}%"></i>` : ""}`; }
++    el.innerHTML = `<span class="l1">${a.sprite === "gpu" ? "" : `<span class="emo" aria-hidden="true">${emoAhora(a)}</span>`}${a.cloud ? '<span class="cloud" aria-hidden="true">☁</span>' : ""}${esc(a.name)}${eng}</span><span class="l2">${l2}</span>${a.pct != null ? `<i class="pb" style="--p:${Math.max(3, Math.min(100, Math.round(a.pct)))}%"></i>` : ""}`; }
+   placeChips();
+ }
+ function placeChips() { for (const el of CHIPS.children) { const ac = actors.get(el.dataset.agent); if (!ac || ac.slot == null) continue; const d = ac.cur || DESKS[ac.slot]; if (!d) continue;
+-- 
+2.43.0
+
