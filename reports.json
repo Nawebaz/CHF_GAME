@@ -2193,16 +2193,16 @@
   "kind": "agent",
   "cloud": true,
   "name": "Claude · Faro · bóveda",
-  "state": "run",
+  "state": "ok",
   "task": "Guardar en la bóveda lo útil de Faro",
   "project": "Faro",
   "action": "write",
-  "step": "13 notas listas; copiando al PC",
+  "step": "13 notas en Faro/Conocimiento de la bóveda",
   "expect": 1800,
   "brand": "claude",
   "ttl": 3600,
-  "src_at": "2026-12-11T10:18:25+00:00",
-  "at": "2026-12-11T10:18:25+00:00"
+  "src_at": "2026-12-11T10:46:48+00:00",
+  "at": "2026-12-11T10:46:48+00:00"
  },
  {
   "id": "claude-faro-emojis",
