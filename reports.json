@@ -2138,7 +2138,7 @@
   "kind": "agent",
   "cloud": true,
   "name": "Claude · Faro · handoff y Hermes Mac",
-  "state": "run",
+  "state": "bad",
   "task": "contrato de handoff e integración de Hermes · Mac",
   "project": "Faro",
   "action": "code",
@@ -2147,7 +2147,9 @@
   "brand": "claude",
   "ttl": 3600,
   "src_at": "2026-12-10T10:02:27+00:00",
-  "at": "2026-12-10T10:02:27+00:00"
+  "at": "2026-12-10T10:02:27+00:00",
+  "stale": true,
+  "stale_at": "2026-12-11T10:18:25+00:00"
  },
  {
   "id": "claude-faro-flujo-movil",
@@ -2184,5 +2186,21 @@
   "ttl": 3600,
   "src_at": "2026-12-11T10:00:36+00:00",
   "at": "2026-12-11T10:00:36+00:00"
+ },
+ {
+  "id": "claude-faro-boveda-saber",
+  "kind": "agent",
+  "cloud": true,
+  "name": "Claude · Faro · bóveda",
+  "state": "run",
+  "task": "Guardar en la bóveda lo útil de Faro",
+  "project": "Faro",
+  "action": "write",
+  "step": "13 notas listas; copiando al PC",
+  "expect": 1800,
+  "brand": "claude",
+  "ttl": 3600,
+  "src_at": "2026-12-11T10:18:25+00:00",
+  "at": "2026-12-11T10:18:25+00:00"
  }
 ]
