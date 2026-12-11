@@ -2168,5 +2168,21 @@
    "text": "Empiezo el Flujo del móvil",
    "at": "2026-12-11T06:22:44+00:00"
   }
+ },
+ {
+  "id": "claude-faro-organismo",
+  "kind": "agent",
+  "cloud": true,
+  "name": "Claude · Faro · organismo",
+  "state": "run",
+  "task": "Organismo energético en lugar del Palantir (rama aparte)",
+  "project": "Faro",
+  "action": "code",
+  "step": "Revisando arquitectura: orbe, bóveda, Flujo",
+  "expect": 3600,
+  "brand": "claude",
+  "ttl": 3600,
+  "src_at": "2026-12-11T10:00:36+00:00",
+  "at": "2026-12-11T10:00:36+00:00"
  }
 ]
