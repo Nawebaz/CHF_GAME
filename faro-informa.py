@@ -39,7 +39,10 @@ ACT = {"code", "write", "web", "edit", "think", "obsidian", "mail", "system", "s
 if a.action and a.action not in ACT:   # una frase no es una acción: va como paso
     a.step = a.step or a.action; a.action = None
 here = os.path.dirname(os.path.abspath(__file__)); os.chdir(here)
-git = lambda *c: subprocess.run(["git", *c], capture_output=True, text=True)
+_env = {**os.environ, "LC_ALL": "C"}   # mensajes de git en inglés
+git = lambda *c: subprocess.run(["git", *c], capture_output=True, text=True, env=_env)
+if not git("config", "user.name").stdout.strip():   # sin identidad el commit fallaba en silencio y se decía «informado»
+    for k in ("GIT_AUTHOR", "GIT_COMMITTER"): _env.setdefault(k + "_NAME", "Faro informa"); _env.setdefault(k + "_EMAIL", "faro@localhost")
 for intento in range(4):
     git("pull", "-q", "--rebase", "origin", "faro-buzon")
     d = json.load(open("reports.json")) if os.path.exists("reports.json") else []
@@ -66,7 +69,9 @@ for intento in range(4):
     else: r.pop("notes", None); r.pop("notes_kind", None)
     if a.say: r["say"] = {"to": a.to or "Nawe", "text": a.say, "at": now}
     json.dump(d, open("reports.json", "w"), ensure_ascii=False, indent=1)
-    git("add", "reports.json"); git("commit", "-qm", "Faro: %s %s" % (a.id, r.get("state", "")))
+    git("add", "reports.json"); c = git("commit", "-qm", "Faro: %s %s" % (a.id, r.get("state", "")))
+    if c.returncode != 0 and git("diff", "--cached", "--quiet").returncode != 0:
+        sys.exit("No pude preparar el informe: " + (c.stderr or c.stdout).strip()[:200])
     if git("push", "-q", "origin", "HEAD:faro-buzon").returncode == 0:
         print("Faro informado:", a.id, r.get("state"))
         if caducados: print("De paso, caducados:", ", ".join(caducados))
