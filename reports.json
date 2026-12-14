@@ -1806,21 +1806,21 @@
   "kind": "agent",
   "cloud": true,
   "name": "Claude · Radar GTA VI",
-  "state": "ok",
-  "task": "Radar del 10 dic: un mensaje escondido en la radio del juego, sin resolver",
+  "state": "run",
+  "task": "Radar: virales desde el último radar y temas nuevos",
   "project": "gta",
   "brand": "claude",
   "ttl": 3600,
   "expert": "Investigación y fuentes",
-  "src_at": "2026-12-10T07:51:39+01:00",
-  "at": "2026-12-10T07:51:39+01:00",
+  "src_at": "2026-12-14T07:43:42+01:00",
+  "at": "2026-12-14T07:43:42+01:00",
   "say": {
    "to": "Nawe",
    "text": "Radar del 10 dic en la bóveda: cuatro guiones y encargo para Hermes; ojo, la gala de premios es esta noche y su resultado no entra hasta el siguiente radar",
    "at": "2026-12-10T07:51:39+01:00"
   },
-  "action": "write",
-  "pct": 100.0,
+  "action": "web",
+  "pct": 5.0,
   "step": "Abriendo fuentes de los temas"
  },
  {
