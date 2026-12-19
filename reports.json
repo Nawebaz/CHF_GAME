@@ -2231,5 +2231,20 @@
   "ttl": 3600,
   "src_at": "2026-12-14T23:53:58+01:00",
   "at": "2026-12-14T23:53:58+01:00"
+ },
+ {
+  "id": "claude-faro-organismo-vivo",
+  "kind": "agent",
+  "cloud": true,
+  "name": "Claude · Faro · Organismo vivo",
+  "state": "run",
+  "task": "Organismo vivo 3D desde el grafo real de la bóveda (rama nueva)",
+  "project": "Faro",
+  "action": "code",
+  "expect": 3600,
+  "brand": "claude",
+  "ttl": 3600,
+  "src_at": "2026-12-19T09:13:34+00:00",
+  "at": "2026-12-19T09:13:34+00:00"
  }
 ]
