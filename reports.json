@@ -2237,14 +2237,14 @@
   "kind": "agent",
   "cloud": true,
   "name": "Claude · Faro · Organismo vivo",
-  "state": "ok",
-  "task": "5.0.0 lista en pc/organismo-vivo-500; el movimiento por la nave espera el encargo de Astra",
+  "state": "run",
+  "task": "5.1.0: locomoción del organismo vivo según el encargo de Astra",
   "project": "Faro",
-  "action": "think",
-  "expect": 7200,
+  "action": "code",
+  "expect": 10800,
   "brand": "claude",
   "ttl": 3600,
-  "src_at": "2026-12-19T10:00:12+00:00",
-  "at": "2026-12-19T10:00:12+00:00"
+  "src_at": "2026-12-19T10:07:58+00:00",
+  "at": "2026-12-19T10:07:58+00:00"
  }
 ]
