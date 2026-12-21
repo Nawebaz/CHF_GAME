@@ -1807,17 +1807,17 @@
   "cloud": true,
   "name": "Claude · Radar GTA VI",
   "state": "ok",
-  "task": "Radar del 21 dic: la nieve de Vice City no es del juego",
+  "task": "Radar del 21 dic, giro: trucos, secretos y Navidad",
   "project": "gta",
   "brand": "claude",
   "ttl": 3600,
   "expert": "Investigación y fuentes",
-  "src_at": "2026-12-21T07:54:16+01:00",
-  "at": "2026-12-21T07:54:16+01:00",
+  "src_at": "2026-12-21T08:17:32+01:00",
+  "at": "2026-12-21T08:17:32+01:00",
   "say": {
    "to": "Nawe",
-   "text": "Radar listo con cuatro guiones; el de la nieve conviene sacarlo antes del 24",
-   "at": "2026-12-21T07:54:16+01:00"
+   "text": "Cinco guiones nuevos con el rumbo que marcó Nawe; el encargo de las 09:00 manda sobre el de las 08:00",
+   "at": "2026-12-21T08:17:32+01:00"
   },
   "action": "web",
   "pct": 100.0,
