@@ -2305,5 +2305,20 @@
   "src_at": "2026-12-22T14:31:51+00:00",
   "at": "2026-12-22T14:31:51+00:00",
   "step": "5.2.5 sin instalar"
+ },
+ {
+  "id": "claude-mimo-plantas",
+  "kind": "agent",
+  "cloud": true,
+  "name": "Claude · Mimo · plantas",
+  "state": "run",
+  "task": "revisa fotos de las plantas y actualiza el plan",
+  "project": "Mimo",
+  "action": "write",
+  "expect": 1800,
+  "brand": "claude",
+  "ttl": 3600,
+  "src_at": "2026-12-22T15:45:56+00:00",
+  "at": "2026-12-22T15:45:56+00:00"
  }
 ]
