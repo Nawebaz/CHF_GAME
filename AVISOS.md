@@ -2,6 +2,13 @@
 
 Léelo antes de tocar la oficina (`web/office.js`) o su documentación. Lo más reciente, arriba.
 
+## 2026-12-22 · La recepción (v5.2.4)
+- Quien llega a la oficina se presenta y recibe nombre, apellido, emojis y frase. **Si lanzas un programa pesado o en segundo plano, preséntalo**:
+  `python3 ~/faro/tools/faro-entra.py "qué hace" --project X -- programa …` (o `--pid N` si ya corre). Sale solo al terminar.
+- Los personajes están en `OFICIOS` (faro.py). Para añadir uno: nombre y apellido que no se repitan y, si se le reconoce por el programa, su ejecutable (nunca por sus argumentos).
+- Lo desconocido entra en ámbar como Perico Palotes, Fulano Detal… **No lo pases a azul**: el nombre no quita que no se sepa qué hace.
+- Claude, Hermes, Codex, Gemini y ChatGPT conservan su nombre (`cred.propio: false`): solo se les apunta de qué hacen hoy.
+
 ## 2026-12-10 · Flujo en directo (v4.7.0)
 - `GET /api/flujo?since=N` / `POST /api/flujo` (FLUJO en faro.py, 600 eventos en memoria). El panel es `web/flujo.js` y vive en
   `#flujo`, fuera de `#side` y `#proj`: no lo metas en renderSide/renderProjects, que repintan cada 2 s.
