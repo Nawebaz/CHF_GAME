@@ -2260,5 +2260,19 @@
   "ttl": 3600,
   "src_at": "2026-12-21T19:11:37+00:00",
   "at": "2026-12-21T19:11:37+00:00"
+ },
+ {
+  "id": "claude-faro-sin-avisar",
+  "kind": "agent",
+  "cloud": true,
+  "name": "Claude · Faro · Sin avisar",
+  "state": "run",
+  "task": "Averiguar quién es «Sin avisar» y proponer nombre",
+  "project": "Faro",
+  "action": "think",
+  "brand": "claude",
+  "ttl": 3600,
+  "src_at": "2026-12-22T12:33:13+01:00",
+  "at": "2026-12-22T12:33:13+01:00"
  }
 ]
