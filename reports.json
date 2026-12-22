@@ -2343,14 +2343,20 @@
   "kind": "agent",
   "cloud": true,
   "name": "Claude · Faro · personaje de impresión 3D",
-  "state": "run",
-  "task": "Buscar personaje para el proyecto 3D printer",
+  "state": "ok",
+  "task": "Personaje para el proyecto 3D printer",
   "project": "Faro",
   "action": "code",
   "expect": 3600,
   "brand": "claude",
   "ttl": 3600,
-  "src_at": "2026-12-22T17:19:26+00:00",
-  "at": "2026-12-22T17:19:26+00:00"
+  "src_at": "2026-12-22T17:31:33+00:00",
+  "at": "2026-12-22T17:31:33+00:00",
+  "pct": 100.0,
+  "say": {
+   "to": "Nawe",
+   "text": "Fila Mento, el personaje de 3D printer, instalado en el PC (5.2.7)",
+   "at": "2026-12-22T17:31:33+00:00"
+  }
  }
 ]
