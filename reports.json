@@ -2281,13 +2281,13 @@
   "cloud": true,
   "name": "Claude · Faro · Recepción",
   "state": "ok",
-  "task": "Recepción instalada: nombre, apellido y emojis para quien llega",
+  "task": "La recepción dice de dónde viene y en qué trabaja cada uno",
   "project": "Faro",
   "action": "code",
   "brand": "claude",
   "ttl": 3600,
-  "src_at": "2026-12-22T13:55:52+01:00",
-  "at": "2026-12-22T13:55:52+01:00",
+  "src_at": "2026-12-22T18:00:11+01:00",
+  "at": "2026-12-22T18:00:11+01:00",
   "pct": 100.0
  },
  {
