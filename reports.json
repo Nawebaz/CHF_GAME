@@ -2265,14 +2265,14 @@
   "id": "claude-faro-sin-avisar",
   "kind": "agent",
   "cloud": true,
-  "name": "Claude · Faro · Sin avisar",
-  "state": "ok",
-  "task": "Identificado: es la voz de los vídeos. Falta que Nawe elija nombre",
+  "name": "Claude · Faro · Lolo Cutor",
+  "state": "run",
+  "task": "Dar de alta a Lolo Cutor, el narrador",
   "project": "Faro",
-  "action": "think",
+  "action": "code",
   "brand": "claude",
   "ttl": 3600,
-  "src_at": "2026-12-22T12:33:49+01:00",
-  "at": "2026-12-22T12:33:49+01:00"
+  "src_at": "2026-12-22T12:35:16+01:00",
+  "at": "2026-12-22T12:35:16+01:00"
  }
 ]
