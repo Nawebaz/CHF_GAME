@@ -2468,5 +2468,25 @@
   "src_at": "2026-12-23T15:41:50+00:00",
   "at": "2026-12-23T15:41:50+00:00",
   "pct": 60.0
+ },
+ {
+  "id": "claude-gta-maquina-diaria",
+  "kind": "agent",
+  "cloud": true,
+  "name": "Claude · Máquina GTA",
+  "state": "run",
+  "task": "Secreto diario de GTA VI, en borrador",
+  "project": "gta",
+  "action": "write",
+  "pct": 5.0,
+  "brand": "claude",
+  "ttl": 3600,
+  "src_at": "2026-12-23T15:49:43+00:00",
+  "at": "2026-12-23T15:49:43+00:00",
+  "say": {
+   "to": "Nawe",
+   "text": "Arranco la pasada diaria: primero reviso los borradores pendientes",
+   "at": "2026-12-23T15:49:43+00:00"
+  }
  }
 ]
