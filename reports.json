@@ -2452,5 +2452,20 @@
   "ttl": 3600,
   "src_at": "2026-12-23T15:32:28+00:00",
   "at": "2026-12-23T15:32:28+00:00"
+ },
+ {
+  "id": "claude-mimo-cabeza-programa",
+  "kind": "agent",
+  "cloud": true,
+  "name": "Claude · Mimo · programa de la cabeza",
+  "state": "run",
+  "task": "Programa de control de la cabeza",
+  "project": "Mimo",
+  "action": "code",
+  "expect": 1800,
+  "brand": "claude",
+  "ttl": 3600,
+  "src_at": "2026-12-23T15:32:45+00:00",
+  "at": "2026-12-23T15:32:45+00:00"
  }
 ]
