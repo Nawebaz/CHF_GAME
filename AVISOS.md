@@ -2,6 +2,14 @@
 
 Léelo antes de tocar la oficina (`web/office.js`) o su documentación. Lo más reciente, arriba.
 
+## 2026-12-23 · Auditoría (v5.4.0)
+- **Claude Code se lee de su registro** (`claude_sesion` en faro.py): una ficha por sesión que trabaja, con su tarea real. No enseñes mensajes, órdenes ni rutas privadas; solo la descripción, el archivo y el título.
+- **`cloud` es dónde corre, no de qué marca es.** Un agente del PC no lleva ☁. Marca desconocida = `agent`, nunca Hermes.
+- **Móvil**: la figura tiene que caber entera entre su cartel y el de la fila de delante (`deskPlan`, `cartelAlto`). Compruébalo con `oficina.html?demo=N` (N = 4, 5, 6, 8, 9 y 12) a 390 px antes de tocar la formación.
+- **Órdenes de la bandeja**: firma siempre con `from:`. Sin firma, el agente recibe «sin firmar»; si no firma Nawe, no hace nada irreversible.
+- **Lo que Faro escribe solo en la bóveda no puede depender de la hora del archivo** (`reciente` en vault_links.py): se realimenta y no para de reescribir.
+- **No hay «fallos conocidos» de tests.** Si uno falla en la nube porque depende del PC, se simula o se omite diciendo por qué.
+
 ## 2026-12-22 · La recepción (v5.2.4)
 - Quien llega a la oficina se presenta y recibe nombre, apellido, emojis y frase. **Si lanzas un programa pesado o en segundo plano, preséntalo**:
   `python3 ~/faro/tools/faro-entra.py "qué hace" --project X -- programa …` (o `--pid N` si ya corre). Sale solo al terminar.

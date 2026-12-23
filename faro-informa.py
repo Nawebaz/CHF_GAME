@@ -35,7 +35,7 @@ def caducar(d, ahora, salvo=None):
         if (ahora - st).total_seconds() > lim:
             x["state"] = "bad"; x["stale"] = True; x["stale_at"] = ahora.isoformat(timespec="seconds"); hechos.append(x["id"])
     return hechos
-ACT = {"code", "write", "web", "edit", "think", "obsidian", "mail", "system", "skills", "voice", "image"}
+ACT = {"code", "write", "web", "edit", "think", "obsidian", "mail", "system", "skills", "voice", "image", "anim", "model"}   # anim y model: quien anima o modela lo declara así
 if a.action and a.action not in ACT:   # una frase no es una acción: va como paso
     a.step = a.step or a.action; a.action = None
 here = os.path.dirname(os.path.abspath(__file__)); os.chdir(here)
