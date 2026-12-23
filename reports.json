@@ -2427,15 +2427,15 @@
   "kind": "agent",
   "cloud": true,
   "name": "Claude · Mimo · cabeza",
-  "state": "run",
+  "state": "ok",
   "task": "Video de la cabeza de Mimo",
   "project": "Mimo",
   "action": "code",
   "expect": 1800,
   "brand": "claude",
   "ttl": 3600,
-  "src_at": "2026-12-23T15:24:23+00:00",
-  "at": "2026-12-23T15:24:23+00:00",
+  "src_at": "2026-12-23T15:28:34+00:00",
+  "at": "2026-12-23T15:28:34+00:00",
   "pct": 100.0
  }
 ]
