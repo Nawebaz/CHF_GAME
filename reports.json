@@ -2505,5 +2505,20 @@
   "src_at": "2026-12-23T17:20:25+00:00",
   "at": "2026-12-23T17:20:25+00:00",
   "pct": 100.0
+ },
+ {
+  "id": "claude-mimo-video-dia",
+  "kind": "agent",
+  "cloud": true,
+  "name": "Claude · Mimo · video-dia",
+  "state": "run",
+  "task": "Vídeo explicativo",
+  "project": "Mimo",
+  "action": "anim",
+  "expect": 1800,
+  "brand": "claude",
+  "ttl": 3600,
+  "src_at": "2026-12-23T17:34:59+00:00",
+  "at": "2026-12-23T17:34:59+00:00"
  }
 ]
