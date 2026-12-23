@@ -2311,15 +2311,15 @@
   "kind": "agent",
   "cloud": true,
   "name": "Claude · Mimo · plantas",
-  "state": "run",
+  "state": "ok",
   "task": "revisa las fotos de Fiyi y actualiza su ficha",
   "project": "Mimo",
   "action": "write",
   "expect": 1800,
   "brand": "claude",
   "ttl": 3600,
-  "src_at": "2026-12-23T09:07:19+00:00",
-  "at": "2026-12-23T09:07:19+00:00",
+  "src_at": "2026-12-23T09:08:11+00:00",
+  "at": "2026-12-23T09:08:11+00:00",
   "pct": 100.0
  },
  {
