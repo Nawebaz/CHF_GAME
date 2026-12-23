@@ -22,10 +22,13 @@ def estado(root=os.path.join(HOME, ".codex", "sessions")):
                 fp = os.path.join(dp, fn); m = os.path.getmtime(fp)
                 if not newest or m > newest[0]: newest = (m, fp)
     if not newest: return None
-    busy = time.time() - newest[0] < 120
+    age = time.time() - newest[0]
     with open(newest[1], "rb") as f:
         head = f.read(40000).decode("utf-8", "replace").splitlines()
         f.seek(0, 2); n = f.tell(); f.seek(max(0, n - 60000)); tail = f.read().decode("utf-8", "replace").splitlines()
+    # 2026.12.23: manda su registro. Un turno abierto cuenta aunque piense minutos sin escribir (10 como mucho).
+    turno = next((m.group(1) for m in (re.search(r'"type"\s*:\s*"(task_started|turn_started|task_complete|turn_complete|turn_aborted)"', l) for l in reversed(tail)) if m), None)
+    busy = (age < 600 if turno.endswith("started") else False) if turno else age < 120
     task = ""
     for ln in head:
         if '"role": "user"' in ln or '"role":"user"' in ln or "user_message" in ln:
@@ -94,7 +97,7 @@ def maquina():
             "top": [{"name": n[:28], "cpu": round(c / ncpu, 1)} for c, _, n in top if c > 1],
             "fans": ventiladores(), "fan_diag": _FAN.get("diag")}
 
-VIGIA_V = "2026.12.04"
+VIGIA_V = "2026.12.23"
 TEMP_PY = r"""
 import ctypes, ctypes.util, sys
 def lib(n):
@@ -393,6 +396,77 @@ def animador_mac(P, G, gpu_maquina=None):
              "project": proy or "Escuela de dibujo", "task": (que + ((" · " + uso) if uso else ""))[:160],
              "step": " · ".join(x for x in (para, ("lo lanzó " + quien) if quien else None) if x) or None, "ttl": 60}, suyos)
 
+CLAUDE_VERBO = {"Bash": ("system", "ejecuta una orden"), "Edit": ("code", "edita"), "Write": ("code", "escribe"), "MultiEdit": ("code", "edita"), "Read": ("code", "lee"),
+                "Grep": ("code", "busca en el código"), "Glob": ("code", "busca archivos"), "WebSearch": ("web", "busca en la web"), "WebFetch": ("web", "lee una página web"),
+                "Task": ("think", "reparte trabajo a ayudantes"), "Agent": ("think", "reparte trabajo a ayudantes")}
+def claude_mac(root=os.path.join(HOME, ".claude", "projects"), ahora=None):
+    """2026.12.23: Claude Code piensa en la nube y casi no gasta CPU, así que no salía. Se lee el final de su registro más reciente:
+    turno abierto = trabaja. Solo sale qué hace, la carpeta y el título; nunca mensajes, órdenes ni rutas."""
+    ahora = ahora or time.time(); cand = []
+    try:
+        for d in os.scandir(root):
+            if d.is_dir(): cand += [(e.stat().st_mtime, e.path) for e in os.scandir(d.path) if e.name.endswith(".jsonl") and not e.name.startswith("agent-")]
+    except OSError: return None
+    for m, fp in sorted(cand, reverse=True)[:4]:
+        if ahora - m > 1800: break
+        with open(fp, "rb") as f:
+            f.seek(0, 2); n = f.tell(); f.seek(max(0, n - 262144)); lineas = f.read().decode("utf-8", "replace").splitlines()
+        cwd = titulo = ""; fin = None; pend = {}; ult = ("think", "piensa")
+        for ln in lineas:
+            try: j = json.loads(ln)
+            except ValueError: continue
+            if not isinstance(j, dict): continue
+            cwd = j.get("cwd") or cwd; tp = j.get("type")
+            if tp in ("ai-title", "custom-title", "summary"): titulo = str(j.get("customTitle") or j.get("aiTitle") or j.get("summary") or "") or titulo
+            if tp not in ("user", "assistant") or j.get("isSidechain") or j.get("isMeta"): continue
+            msg = j.get("message") if isinstance(j.get("message"), dict) else {}; c = msg.get("content")
+            c = [b for b in c if isinstance(b, dict)] if isinstance(c, list) else [{"type": "text", "text": str(c or "")}]
+            if tp == "assistant":
+                fin = msg.get("stop_reason") in ("end_turn", "stop_sequence")
+                for b in c:
+                    if b.get("type") != "tool_use": continue
+                    fin = False; act, v = CLAUDE_VERBO.get(b.get("name"), ("system", "usa un conector") if str(b.get("name")).startswith("mcp__") else ("think", "trabaja"))
+                    fp2 = os.path.basename(str((b.get("input") or {}).get("file_path") or ""))
+                    if fp2: v += " un archivo privado" if re.search(r"\.env|secret|credential|token|passw|\.(pem|key|p12)$", fp2, re.I) else " " + fp2[:40]
+                    pend[b.get("id")] = ult = (act, v)
+            else:
+                res = [b.get("tool_use_id") for b in c if b.get("type") == "tool_result"]
+                for i in res: pend.pop(i, None)
+                fin = any(str(b.get("text") or "").startswith("[Request interrupted") for b in c)
+                if fin or not res: pend, ult = {}, ("think", "piensa")
+        if fin is None or fin or ahora - m > (1800 if pend else 300): continue
+        carpeta = os.path.basename(cwd.rstrip("/")); titulo = re.sub(r"\s+", " ", titulo).strip()[:56]
+        return {"id": "mac-trabajo-claude-code", "kind": "agent", "name": "Claude Code · Mac", "brand": "claude", "state": "run", "action": ult[0],
+                "project": proyecto_de(carpeta + " " + titulo), "ttl": 60,
+                "task": " · ".join(x for x in (ult[1][:1].upper() + ult[1][1:], ("en " + carpeta) if carpeta else "", ("«%s»" % titulo) if titulo else "") if x)[:160]}
+    return None
+
+def hermes_mac(db=os.path.join(HOME, ".hermes", "state.db"), ahora=None):
+    """Hermes también piensa fuera: trabaja si tiene un turno en curso o una sesión sin cerrar con actividad en los últimos 2 min."""
+    if not os.path.exists(db): return None
+    import sqlite3, urllib.parse; ahora = ahora or time.time()
+    def seg(v):
+        try: v = float(v); return v / 1000 if v > 1e12 else v
+        except (TypeError, ValueError): pass
+        try:
+            from datetime import datetime; d = datetime.fromisoformat(str(v).replace("Z", "+00:00")); return (d if d.tzinfo else d.astimezone()).timestamp()
+        except ValueError: return 0
+    con = sqlite3.connect("file:%s?mode=ro" % urllib.parse.quote(db), uri=True, timeout=2)
+    try:
+        cols = lambda tb: [r[1] for r in con.execute("PRAGMA table_info(%s)" % tb)]
+        sc, lc = cols("sessions"), cols("session_turn_leases")
+        quiero = [c for c in ("id", "title", "ended_at", "last_activity_at", "updated_at") if c in sc]
+        if "id" not in quiero: return None
+        filas = [dict(zip(quiero, r)) for r in con.execute("SELECT %s FROM sessions ORDER BY rowid DESC LIMIT 30" % ", ".join(quiero))]
+        turno = {i for i, ex in con.execute("SELECT session_id, expires_at FROM session_turn_leases") if seg(ex) > ahora} if {"session_id", "expires_at"} <= set(lc) else set()
+    finally: con.close()
+    for r in filas:
+        if r["id"] in turno or (not r.get("ended_at") and ahora - (seg(r.get("last_activity_at")) or seg(r.get("updated_at"))) < 120):
+            t = re.sub(r"\s+", " ", str(r.get("title") or "")).strip()[:56]
+            return {"id": "mac-trabajo-hermes", "kind": "agent", "name": "Hermes · Mac", "brand": "hermes", "state": "run", "action": "think", "project": proyecto_de(t),
+                    "task": "Trabaja" + (" · «%s»" % t if t else ""), "ttl": 60}
+    return None
+
 def trabajo_mac(gpu_maquina=None):
     """Fichas para Faro de lo que trabaja en el Mac: una por agente (o una «Mac · proceso» si nadie lo lanzó)."""
     P, G = procesos(), gpu_pct(); fichas = {}
@@ -429,6 +503,10 @@ def trabajo_mac(gpu_maquina=None):
         fichas[clave] = {"id": "mac-trabajo-%s" % re.sub(r"\W+", "-", clave.lower()), "kind": "agent",
                          "name": ("%s · Mac" % agente) if agente else "Mac · proceso sin agente", "brand": marca or "",
                          "state": "run", "action": "system", "project": proyecto_de(P[pid]["cmd"] + " " + tarea), "task": tarea[:160], "ttl": 60}
+    for clave, mira in (("Claude Code", claude_mac), ("Hermes", hermes_mac)):   # lo que dice su registro manda sobre lo que se deduce de la CPU
+        try: f = mira()
+        except Exception as e: print(clave + ":", e, flush=True); f = None
+        if f: fichas[clave] = f
     return list(fichas.values())
 
 _MAC = {"activas": {}, "t": 0}
