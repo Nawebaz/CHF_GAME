@@ -2437,5 +2437,20 @@
   "src_at": "2026-12-23T15:28:34+00:00",
   "at": "2026-12-23T15:28:34+00:00",
   "pct": 100.0
+ },
+ {
+  "id": "claude-mimo-mecanica",
+  "kind": "agent",
+  "cloud": true,
+  "name": "Claude · Mimo · mecanica",
+  "state": "run",
+  "task": "Guillotina, camara de raices y piezas de la maquina",
+  "project": "Mimo",
+  "action": "code",
+  "expect": 1800,
+  "brand": "claude",
+  "ttl": 3600,
+  "src_at": "2026-12-23T15:32:28+00:00",
+  "at": "2026-12-23T15:32:28+00:00"
  }
 ]
