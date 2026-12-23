@@ -2459,13 +2459,14 @@
   "cloud": true,
   "name": "Claude · Mimo · programa de la cabeza",
   "state": "run",
-  "task": "Programa de control de la cabeza",
+  "task": "Pruebas en simulación",
   "project": "Mimo",
   "action": "code",
   "expect": 1800,
   "brand": "claude",
   "ttl": 3600,
-  "src_at": "2026-12-23T15:32:45+00:00",
-  "at": "2026-12-23T15:32:45+00:00"
+  "src_at": "2026-12-23T15:41:50+00:00",
+  "at": "2026-12-23T15:41:50+00:00",
+  "pct": 60.0
  }
 ]
