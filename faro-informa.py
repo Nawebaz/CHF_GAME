@@ -60,6 +60,7 @@ for intento in range(4):
     upd = {k: v for k, v in {"name": a.name, "state": a.state, "task": a.task, "project": a.project, "action": a.action,
            "step": a.step, "pct": a.pct, "expect": a.expect, "brand": a.brand or ("claude" if a.name and "claude" in a.name.lower() else None), "ttl": a.ttl, "expert": a.expert, "engine": a.engine, "need": a.need}.items() if v is not None}
     if a.kind: r["kind"] = a.kind
+    if a.state == "run" and a.pct is None and (r.get("pct") or 0) >= 100: r.pop("pct")   # retoma el trabajo: el 100 % era de la tanda anterior
     r.update(upd); r["src_at"] = now; r["at"] = now; r["cloud"] = True  # Faro solo importa si cambia "at"
     if a.artifact: r["artifact"] = {"name": a.artifact}
     if a.json:
