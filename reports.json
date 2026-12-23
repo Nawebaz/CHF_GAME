@@ -2390,5 +2390,20 @@
   "src_at": "2026-12-23T10:18:01+00:00",
   "at": "2026-12-23T10:18:01+00:00",
   "pct": 100.0
+ },
+ {
+  "id": "claude-auditoria-modelos",
+  "kind": "agent",
+  "cloud": true,
+  "name": "Claude · Auditoria sistema · modelos",
+  "state": "run",
+  "task": "Comparando modelos",
+  "project": "Auditoria sistema",
+  "action": "think",
+  "expect": 1800,
+  "brand": "claude",
+  "ttl": 3600,
+  "src_at": "2026-12-23T11:28:10+00:00",
+  "at": "2026-12-23T11:28:10+00:00"
  }
 ]
