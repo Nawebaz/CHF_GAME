@@ -2459,15 +2459,15 @@
   "cloud": true,
   "name": "Claude · Mimo · programa de la cabeza",
   "state": "run",
-  "task": "Pruebas en simulación",
+  "task": "Compilar y documentar",
   "project": "Mimo",
   "action": "code",
   "expect": 1800,
   "brand": "claude",
   "ttl": 3600,
-  "src_at": "2026-12-23T15:41:50+00:00",
-  "at": "2026-12-23T15:41:50+00:00",
-  "pct": 60.0
+  "src_at": "2026-12-23T15:52:47+00:00",
+  "at": "2026-12-23T15:52:47+00:00",
+  "pct": 85.0
  },
  {
   "id": "claude-gta-maquina-diaria",
