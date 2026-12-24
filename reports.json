@@ -2542,16 +2542,15 @@
   "id": "claude-faro-medidores",
   "kind": "agent",
   "cloud": true,
-  "name": "Claude · Faro · medidores",
-  "state": "ok",
-  "task": "Reloj de potencia local",
+  "name": "Claude · Faro · relevo",
+  "state": "run",
+  "task": "Relevo entre agentes sin cortes",
   "project": "Faro",
   "action": "code",
   "expect": 2700,
   "brand": "claude",
   "ttl": 3600,
-  "src_at": "2026-12-24T04:29:15+00:00",
-  "at": "2026-12-24T04:29:15+00:00",
-  "pct": 100.0
+  "src_at": "2026-12-24T04:48:02+00:00",
+  "at": "2026-12-24T04:48:02+00:00"
  }
 ]
