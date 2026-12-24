@@ -2575,21 +2575,21 @@
   "kind": "agent",
   "cloud": true,
   "name": "🎄 Claude · cena y obra de Navidad",
-  "state": "ok",
+  "state": "run",
   "task": "🎄 Audita la nave antes de la cena de Navidad",
   "project": "Faro",
   "action": "think",
   "expect": 2400,
   "brand": "claude",
   "ttl": 3600,
-  "src_at": "2026-12-24T11:23:01+00:00",
-  "at": "2026-12-24T11:23:01+00:00",
+  "src_at": "2026-12-24T21:01:15+00:00",
+  "at": "2026-12-24T21:01:15+00:00",
   "say": {
    "to": "Nawe",
    "text": "🎄 Preparo la mesa: auditoría, cena y obra",
    "at": "2026-12-24T06:17:50+00:00"
   },
-  "pct": 100.0
+  "pct": 90.0
  },
  {
   "id": "claude-mimo-luz",
