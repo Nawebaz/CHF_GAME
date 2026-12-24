@@ -2619,10 +2619,10 @@
   "expect": 7200,
   "brand": "claude",
   "ttl": 3600,
-  "src_at": "2026-12-24T20:03:08+00:00",
-  "at": "2026-12-24T20:03:08+00:00",
-  "step": "Diez lecturas en el método",
-  "pct": 90.0
+  "src_at": "2026-12-24T20:10:00+00:00",
+  "at": "2026-12-24T20:10:00+00:00",
+  "step": "Añadidos estudios de otros al método",
+  "pct": 95.0
  },
  {
   "id": "claude-faro-reserva-mac",
