@@ -2543,15 +2543,14 @@
   "kind": "agent",
   "cloud": true,
   "name": "Claude · Faro · medidores",
-  "state": "ok",
-  "task": "Medidores de consumo en la oficina",
+  "state": "run",
+  "task": "Reloj de potencia local",
   "project": "Faro",
   "action": "code",
   "expect": 2700,
   "brand": "claude",
   "ttl": 3600,
-  "src_at": "2026-12-23T18:40:34+00:00",
-  "at": "2026-12-23T18:40:34+00:00",
-  "pct": 100.0
+  "src_at": "2026-12-24T04:21:51+00:00",
+  "at": "2026-12-24T04:21:51+00:00"
  }
 ]
