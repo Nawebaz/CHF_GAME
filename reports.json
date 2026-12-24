@@ -2735,16 +2735,17 @@
   "kind": "agent",
   "cloud": true,
   "name": "ChatGPT · Auditoria sistema · contraste",
-  "state": "run",
-  "task": "Segunda opinión independiente",
+  "state": "ok",
+  "task": "Segunda opinión terminada",
   "project": "Auditoria sistema",
   "action": "think",
   "expect": 1200,
   "brand": "openai",
   "ttl": 3600,
   "engine": "gpt",
-  "src_at": "2026-12-24T22:26:41+00:00",
-  "at": "2026-12-24T22:26:41+00:00"
+  "src_at": "2026-12-24T22:28:18+00:00",
+  "at": "2026-12-24T22:28:18+00:00",
+  "pct": 100.0
  },
  {
   "id": "claude-auditoria-gemini",
