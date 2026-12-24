@@ -2595,15 +2595,14 @@
   "kind": "agent",
   "cloud": true,
   "name": "Claude · Mimo · luz",
-  "state": "ok",
-  "task": "Colocando las plantas según la luz",
+  "state": "run",
+  "task": "Comprobando la orientación de la ventana",
   "project": "Mimo",
   "action": "think",
-  "expect": 1200,
+  "expect": 120,
   "brand": "claude",
   "ttl": 3600,
-  "src_at": "2026-12-24T07:20:06+00:00",
-  "at": "2026-12-24T07:20:06+00:00",
-  "pct": 100.0
+  "src_at": "2026-12-24T07:23:30+00:00",
+  "at": "2026-12-24T07:23:30+00:00"
  }
 ]
