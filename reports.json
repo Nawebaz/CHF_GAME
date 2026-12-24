@@ -2657,5 +2657,25 @@
   "engine": "Qwen3-14B",
   "src_at": "2026-12-24T19:10:55+00:00",
   "at": "2026-12-24T19:10:55+00:00"
+ },
+ {
+  "id": "claude-faro-sin-pc",
+  "kind": "agent",
+  "cloud": true,
+  "name": "Claude · Faro · sin PC",
+  "state": "ok",
+  "task": "Plan para seguir sin el PC",
+  "project": "Faro",
+  "action": "think",
+  "pct": 100.0,
+  "brand": "claude",
+  "ttl": 3600,
+  "src_at": "2026-12-24T19:19:09+00:00",
+  "at": "2026-12-24T19:19:09+00:00",
+  "say": {
+   "to": "Nawe",
+   "text": "Auditoría lista; falta tu decisión",
+   "at": "2026-12-24T19:19:09+00:00"
+  }
  }
 ]
