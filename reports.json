@@ -2745,5 +2745,21 @@
   "engine": "gpt",
   "src_at": "2026-12-24T22:26:41+00:00",
   "at": "2026-12-24T22:26:41+00:00"
+ },
+ {
+  "id": "claude-auditoria-gemini",
+  "kind": "agent",
+  "cloud": true,
+  "name": "Gemini · Auditoria sistema · mirada externa",
+  "state": "run",
+  "task": "Mirada externa a ciegas",
+  "project": "Auditoria sistema",
+  "action": "think",
+  "expect": 1200,
+  "brand": "google",
+  "ttl": 3600,
+  "engine": "gemini",
+  "src_at": "2026-12-24T22:27:06+00:00",
+  "at": "2026-12-24T22:27:06+00:00"
  }
 ]
