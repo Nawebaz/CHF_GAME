@@ -2528,14 +2528,14 @@
   "cloud": true,
   "name": "Claude · Mimo · seguimiento",
   "state": "run",
-  "task": "Preparando un vídeo de montaje",
+  "task": "Montando el vídeo",
   "project": "Mimo",
   "action": "write",
-  "expect": 1800,
+  "expect": 1200,
   "brand": "claude",
   "ttl": 3600,
-  "src_at": "2026-12-24T06:05:18+00:00",
-  "at": "2026-12-24T06:05:18+00:00"
+  "src_at": "2026-12-24T06:21:36+00:00",
+  "at": "2026-12-24T06:21:36+00:00"
  },
  {
   "id": "claude-faro-medidores",
