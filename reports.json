@@ -2527,16 +2527,15 @@
   "kind": "agent",
   "cloud": true,
   "name": "Claude · Mimo · seguimiento",
-  "state": "ok",
-  "task": "Informe de la simulación",
+  "state": "run",
+  "task": "Diseñando el montaje de verano",
   "project": "Mimo",
   "action": "write",
-  "expect": 2400,
+  "expect": 3600,
   "brand": "claude",
   "ttl": 3600,
-  "src_at": "2026-12-23T20:13:03+00:00",
-  "at": "2026-12-23T20:13:03+00:00",
-  "pct": 100.0
+  "src_at": "2026-12-24T05:55:19+00:00",
+  "at": "2026-12-24T05:55:19+00:00"
  },
  {
   "id": "claude-faro-medidores",
