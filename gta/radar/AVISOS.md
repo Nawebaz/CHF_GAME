@@ -1,0 +1,1 @@
+- 2026-12-24 · Sin el Mac no puedo seguir: radar sin hacer. Decide Nawe.
