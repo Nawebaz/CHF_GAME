@@ -2606,5 +2606,20 @@
   "src_at": "2026-12-24T09:31:11+00:00",
   "at": "2026-12-24T09:31:11+00:00",
   "pct": 100.0
+ },
+ {
+  "id": "claude-bibliotecario-lectura",
+  "kind": "agent",
+  "cloud": true,
+  "name": "Claude · bibliotecario · lectura",
+  "state": "run",
+  "task": "Leyendo obras de dominio público",
+  "project": "bibliotecario",
+  "action": "write",
+  "expect": 1800,
+  "brand": "claude",
+  "ttl": 3600,
+  "src_at": "2026-12-24T18:48:11+00:00",
+  "at": "2026-12-24T18:48:11+00:00"
  }
 ]
