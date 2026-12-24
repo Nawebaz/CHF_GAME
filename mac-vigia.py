@@ -4,8 +4,9 @@ Desde 2026.12.02: mira qué procesos gastan gráfica o CPU, sube por su árbol h
 Claude Code) y lo envía como ficha («Hermes · Mac · genera voz «secreto-loro_es» · gráfica 97 %»). Así la oficina enseña
 quién calienta el Mac y con qué, aunque ese agente no informe por su cuenta.
 Instalar (una vez):  python3 mac-vigia.py --instalar          Quitar:  python3 mac-vigia.py --quitar
-Lee ~/.codex/sessions (si Codex trabaja y en qué) y el uso de CPU, RAM y gráfica del Mac (cada 3 s). Se actualiza solo una vez por hora."""
-import json, os, re, shutil, subprocess, sys, time, urllib.request
+Lee ~/.codex/sessions (si Codex trabaja y en qué) y el uso de CPU, RAM y gráfica del Mac (cada 3 s). Se actualiza solo una vez por hora.
+Desde 2026.12.24 es también la reserva de Faro: si el PC cae, sirve en Tailscale una página de alarma de solo lectura (ver «La reserva»)."""
+import json, os, re, shutil, subprocess, sys, threading, time, urllib.error, urllib.request
 FARO = os.environ.get("FARO_URL", "http://iceland:8787")
 FAROS = [FARO] + [u for u in ("http://iceland:8787", "http://192.168.18.108:8787") if u != FARO]
 HOME = os.path.expanduser("~")
@@ -45,6 +46,7 @@ def estado(root=os.path.join(HOME, ".codex", "sessions")):
 
 def enviar(r):
     err = None
+    if alarma(): raise OSError("el PC no contesta")   # la reserva ya lo vigila: no gastar 15 s en cada envío
     for u in FAROS:  # Tailscale primero; la IP de casa como reserva
         try:
             req = urllib.request.Request(u + "/api/report", data=json.dumps(r).encode(), headers={"Content-Type": "application/json"})
@@ -97,7 +99,7 @@ def maquina():
             "top": [{"name": n[:28], "cpu": round(c / ncpu, 1)} for c, _, n in top if c > 1],
             "fans": ventiladores(), "fan_diag": _FAN.get("diag")}
 
-VIGIA_V = "2026.12.23"
+VIGIA_V = "2026.12.24"
 TEMP_PY = r"""
 import ctypes, ctypes.util, sys
 def lib(n):
@@ -239,6 +241,7 @@ def temperatura():
     return _TEMP["v"]
 
 def enviar_maquina(m):
+    if alarma(): return
     for u in FAROS:
         try:
             req = urllib.request.Request(u + "/api/machine", data=json.dumps(m).encode(), headers={"Content-Type": "application/json"})
@@ -410,7 +413,7 @@ def claude_mac(root=os.path.join(HOME, ".claude", "projects"), ahora=None):
     for m, fp in sorted(cand, reverse=True)[:4]:
         if ahora - m > 1800: break
         with open(fp, "rb") as f:
-            f.seek(0, 2); n = f.tell(); f.seek(max(0, n - 262144)); lineas = f.read().decode("utf-8", "replace").splitlines()
+            f.seek(0, 2); n = f.tell(); f.seek(max(0, n - 4194304)); lineas = f.read().decode("utf-8", "replace").splitlines()
         cwd = titulo = ""; fin = None; pend = {}; ult = ("think", "piensa")
         for ln in lineas:
             try: j = json.loads(ln)
@@ -509,9 +512,211 @@ def trabajo_mac(gpu_maquina=None):
         if f: fichas[clave] = f
     return list(fichas.values())
 
+# ───────── La reserva de Faro (2026.12.24, pedido por Nawe: «puede el Mac soportar Faro mientras, a modo emergencia») ─────────
+# Si el PC deja de servir Faro, el Mac sirve http://<ip de Tailscale del Mac>:8787 en modo alarma: qué motores se han perdido, qué sigue en
+# marcha y desde cuándo. Es SOLO LECTURA: no lee la bandeja, no lanza órdenes ni escribe en la bóveda; así, cuando el PC vuelve, nada se hace dos veces.
+# Escucha solo en este equipo y en la red de Tailscale; nunca en la wifi donde esté el Mac.
+PUERTO = int(os.environ.get("FARO_RESERVA_PUERTO", "8787"))
+BUZON = "https://raw.githubusercontent.com/Nawebaz/CHF_GAME/faro-buzon/reports.json"
+ESTADO_F = os.path.join(DEST, "reserva.json")
+CADA, TOPE_ALARMA, TOPE_VUELTA = 10, 90, 20   # s: cada cuánto se llama al PC, cuánto callado para dar la alarma y cuánto contestando para quitarla
+RES = {"modo": "arrancando", "causa": None, "ultimo_ok": None, "desde": None, "cambio": None, "maquina": None, "maquina_at": None, "fichas": [], "fichas_at": None,
+       "codex": None, "nube": [], "nube_at": None, "ip": None, "puerto": PUERTO, "visto": None}
+
+def alarma(): return RES["modo"] == "alarma"
+
+def _get(url, t=5):
+    # sin proxy: el del sistema puede rechazar los nombres de Tailscale
+    return urllib.request.build_opener(urllib.request.ProxyHandler({})).open(url, timeout=t).read()
+
+def sondear_pc():
+    """'ok' si Faro contesta; 'parado' si el PC contesta pero nadie sirve Faro; 'mudo' si no contesta nadie."""
+    r = "mudo"
+    for u in dict.fromkeys(FAROS):
+        try: _get(u + "/api/health", 4); return "ok"
+        except urllib.error.HTTPError: return "ok"      # contesta Faro, aunque sea con un error
+        except Exception as e:
+            # la dirección de casa no cuenta para «parado»: en otra wifi puede ser el equipo de otra persona
+            if isinstance(getattr(e, "reason", e), ConnectionRefusedError) and "//192.168." not in u: r = "parado"
+    return r
+
+def hay_red():
+    for u in ("https://raw.githubusercontent.com/robots.txt", "https://www.apple.com/library/test/success.html"):
+        try: urllib.request.urlopen(u, timeout=5).read(200); return True
+        except urllib.error.HTTPError: return True
+        except Exception: pass
+    return False
+
+def juzgar(R, visto, red, t):
+    """Una lectura más → modo: vigila | duda | alarma | sin-red. Un corte breve, el Mac recién despierto o sin internet no dan la alarma."""
+    if R["visto"] and t - R["visto"] > max(60, CADA * 6): R["desde"] = None if R["modo"] != "alarma" else R["desde"]; R["vuelve"] = None   # el Mac dormía: se cuenta de nuevo
+    R["visto"] = t; antes = R["modo"]
+    if visto == "ok":
+        R["ultimo_ok"] = t
+        if antes == "alarma":
+            R["vuelve"] = R.get("vuelve") or t
+            if t - R["vuelve"] < TOPE_VUELTA: return R["modo"]
+        R.update(modo="vigila", desde=None, causa=None, vuelve=None)
+    else:
+        R["vuelve"] = None
+        if not red and visto != "parado": R["causa"] = "sin-red"; R["modo"] = "alarma" if antes == "alarma" else "sin-red"; R["desde"] = R["desde"] if antes == "alarma" else None
+        else:
+            R["desde"] = R["desde"] or t; R["causa"] = visto
+            R["modo"] = "alarma" if antes == "alarma" or t - R["desde"] >= TOPE_ALARMA else "duda"
+    if R["modo"] != antes: R["cambio"] = t
+    return R["modo"]
+
+def _hora(s):
+    try:
+        from datetime import datetime
+        d = datetime.fromisoformat(str(s).replace("Z", "+00:00")); return (d if d.tzinfo else d.astimezone()).timestamp()
+    except ValueError: return 0
+
+def leer_nube(informes, t):
+    """Del buzón de la nube, quien trabaja ahora y quien terminó o falló en las últimas 6 h. Un «run» pasado de plazo no se da por vivo."""
+    out = []
+    for r in informes if isinstance(informes, list) else []:
+        if not isinstance(r, dict): continue
+        at = _hora(r.get("src_at") or r.get("at")); edad = t - at
+        plazo = max([x for x in (r.get("ttl"), r.get("expect")) if isinstance(x, (int, float))] or [3600])
+        est = r.get("state"); est = "callado" if est == "run" and edad > plazo else est
+        if not at or edad > (43200 if est == "callado" else 21600): continue
+        out.append({"name": str(r.get("name") or r.get("id") or "")[:60], "state": est, "task": str(r.get("task") or "")[:140], "at": at})
+    return sorted(out, key=lambda x: ({"run": 0, "callado": 1, "bad": 2}.get(x["state"], 3), -x["at"]))[:12]
+
+def ip_tailscale():
+    m = re.search(r"\binet (100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d+\.\d+)\b", _run(["/sbin/ifconfig"]) or _run(["ifconfig"]))
+    return m.group(1) if m else None
+
+def vista_reserva():
+    t = time.time(); m = RES["maquina"] or {}
+    quien = [{"name": f["name"], "task": f["task"]} for f in RES["fichas"] + ([RES["codex"]] if RES["codex"] else [])] if RES["fichas_at"] and t - RES["fichas_at"] < 90 else []
+    return {"ahora": t, "modo": RES["modo"], "causa": RES["causa"], "desde": RES["desde"], "ultimo_ok": RES["ultimo_ok"], "cambio": RES["cambio"], "pc": FARO,
+            "mac": {**{k: m.get(k) for k in ("cpu", "gpu", "ram", "cpu_temp")}, "at": RES["maquina_at"], "agentes": quien},
+            "nube": RES["nube"], "nube_at": RES["nube_at"], "ip": RES["ip"], "puerto": RES["puerto"], "vigia": VIGIA_V}
+
+def host_valido(h):
+    """Solo por IP, por nombre corto o por Tailscale: una web ajena no puede leer esto apuntando su dominio aquí."""
+    h = re.sub(r":\d+$", "", (h or "").strip().lower()).strip("[]")
+    return bool(h) and ("." not in h or bool(re.fullmatch(r"[\d.]+", h)) or h.endswith(".ts.net"))
+
+def servidor_reserva(ip, puerto):
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+    class H(BaseHTTPRequestHandler):
+        timeout = 15; server_version = "FaroReserva"; sys_version = ""
+        def do_GET(self):
+            ruta = self.path.split("?")[0]
+            if not host_valido(self.headers.get("Host")): return self.manda(403, "text/plain", b"no")
+            if ruta == "/api/reserva": return self.manda(200, "application/json", json.dumps(vista_reserva(), ensure_ascii=False).encode())
+            if ruta in ("/", "/index.html", "/oficina.html"): return self.manda(200, "text/html", RESERVA_HTML.encode())
+            self.manda(404, "text/plain", b"no")
+        def manda(self, n, tipo, b):
+            self.send_response(n); self.send_header("Content-Type", tipo + "; charset=utf-8"); self.send_header("Content-Length", str(len(b)))
+            self.send_header("Cache-Control", "no-store"); self.send_header("X-Content-Type-Options", "nosniff"); self.send_header("X-Frame-Options", "DENY")
+            self.end_headers(); self.wfile.write(b)
+        def log_message(self, *a): pass
+    class S(ThreadingHTTPServer):
+        daemon_threads = True
+        def handle_error(self, *a): pass
+    s = S((ip, puerto), H); threading.Thread(target=s.serve_forever, daemon=True).start(); return s
+
+def reserva():
+    """Hilo aparte: nada de lo que falle aquí puede parar al vigía."""
+    srv, t_nube, t_ip = {}, 0, 0; os.makedirs(DEST, exist_ok=True)
+    try:
+        g = json.load(open(ESTADO_F)); RES.update({k: g.get(k) for k in ("ultimo_ok", "desde", "causa", "cambio", "visto")})
+        if g.get("modo") == "alarma": RES["modo"] = "alarma"     # el vigía se reinicia al actualizarse: la alarma sigue
+    except Exception: pass
+    while True:
+        t = time.time()
+        try:
+            if t - t_ip > 60 or not srv:
+                t_ip = t; ip = ip_tailscale(); RES["ip"] = ip
+                for d in [d for d in srv if d not in ("127.0.0.1", ip)]: v = srv.pop(d); v.shutdown(); v.server_close()   # Tailscale apagado o con otra dirección
+                for d in ("127.0.0.1", ip):
+                    if d and d not in srv:
+                        try: srv[d] = servidor_reserva(d, PUERTO)
+                        except OSError as e: print("reserva en %s: %s" % (d, e), flush=True)
+            visto = sondear_pc(); antes = RES["modo"]
+            juzgar(RES, visto, True if visto == "ok" else hay_red(), time.time())
+            if RES["modo"] != antes:
+                print("reserva:", antes, "→", RES["modo"], RES["causa"] or "", flush=True)
+                cafe(alarma())
+            elif alarma() and not CAFE["p"]: cafe(True)
+            with open(ESTADO_F + ".tmp", "w") as f: json.dump({k: RES[k] for k in ("modo", "ultimo_ok", "desde", "causa", "cambio", "visto")}, f)
+            os.replace(ESTADO_F + ".tmp", ESTADO_F)
+            if time.time() - t_nube > (60 if RES["modo"] != "vigila" else 600):
+                t_nube = time.time(); RES["nube"] = leer_nube(json.loads(urllib.request.urlopen(BUZON, timeout=10).read()), t_nube); RES["nube_at"] = t_nube
+        except Exception as e: print("reserva:", e, flush=True)
+        time.sleep(CADA)
+
+CAFE = {"p": None}
+def cafe(si):
+    """Durante la alarma, y solo enchufado a la corriente (-s), el Mac no se duerme por inactividad. Se suelta al volver el PC o si el vigía muere (-w)."""
+    if CAFE["p"] and (not si or CAFE["p"].poll() is not None): CAFE["p"].poll() is None and CAFE["p"].terminate(); CAFE["p"] = None
+    if si and not CAFE["p"] and sys.platform == "darwin": CAFE["p"] = subprocess.Popen(["caffeinate", "-s", "-w", str(os.getpid())])
+
+RESERVA_HTML = r"""<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#141a24"><meta name="apple-mobile-web-app-capable" content="yes"><title>Faro · reserva</title><style>
+:root{--bg:#141a24;--panel:#1d2531;--line:#394653;--ink:#e8ddc9;--mute:#a9adae;--bad:#f0736e;--warn:#f2c078;--on:#66d9ce;--c:var(--mute);color-scheme:dark}
+body[data-m=alarma]{--c:var(--bad)}body[data-m=duda],body[data-m=sin-red]{--c:var(--warn)}body[data-m=vigila]{--c:var(--on)}
+*{box-sizing:border-box;margin:0}[hidden]{display:none!important}body{background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif;padding:max(20px,env(safe-area-inset-top)) 16px max(28px,env(safe-area-inset-bottom))}
+main{max-width:980px;margin:auto;display:grid;gap:22px}h1{font-size:clamp(29px,8.4vw,52px);line-height:1.04;font-weight:800;letter-spacing:-.02em;color:var(--c);text-wrap:balance}
+header p{margin-top:10px;max-width:60ch}.meta{color:var(--mute);font-size:14px;font-variant-numeric:tabular-nums}h2{font-size:17px;margin-bottom:8px}
+svg{display:block;width:100%;height:auto;max-height:44vh}.casco{fill:#252f3b;stroke:#4d5c6b;stroke-width:2;stroke-linejoin:round}.ala{fill:#1d2531}.grieta{stroke:var(--bad);stroke-width:3;stroke-linecap:round;fill:none}.halo{fill:var(--e);opacity:.16}.tob{fill:#10151d;stroke:var(--e);stroke-width:3}.luz{fill:var(--e)}
+.e-on{--e:var(--on)}.e-off{--e:var(--bad)}.e-duda{--e:var(--warn)}.e-off .luz{opacity:.16}.e-duda .luz{opacity:.3}
+text{fill:var(--ink);font:600 13px system-ui,sans-serif;text-anchor:middle}.e-off text{fill:var(--bad)}
+.baliza{fill:var(--c)}body[data-m=alarma] .baliza,body[data-m=alarma] .e-off .tob{animation:late 1.6s ease-in-out infinite}@keyframes late{50%{opacity:.35}}
+.cols{display:grid;gap:22px}@media(min-width:760px){.cols{grid-template-columns:1fr 1fr;gap:36px}}
+ul{list-style:none;padding:0}li{padding:10px 0;border-top:1px solid var(--line);display:grid;grid-template-columns:1fr auto;gap:2px 12px}li b{font-weight:600}li span{font-size:14px;color:var(--mute);grid-column:1/-1;overflow-wrap:anywhere}
+li i{font-style:normal;font-size:14px;color:var(--e,var(--mute))}a{color:var(--on)}.boton{display:inline-block;margin-top:14px;padding:12px 18px;border-radius:10px;background:var(--on);color:#10202a;font-weight:700;text-decoration:none}
+body[data-m=alarma]::before{content:"";position:fixed;inset:0;pointer-events:none;box-shadow:inset 0 0 70px #f0736e8c;animation:late 1.6s ease-in-out infinite}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+</style></head><body data-m="arrancando"><main>
+<header><h1 id="t">Conectando con la reserva</h1><p id="p"></p><p class="meta" id="d"></p><a class="boton" id="ir" hidden>Abrir Faro en el PC</a></header>
+<svg viewBox="0 0 400 270" role="img" aria-label="Popa de la nave: cuatro motores del PC y dos auxiliares, el Mac y la nube" id="nave"></svg>
+<div class="cols"><section><h2 id="hp">Motores del PC</h2><ul id="pc"></ul></section><section><h2>Lo que sigue en marcha</h2><ul id="vivo"></ul></section></div>
+<p class="meta">Reserva de solo lectura: enseña, pero no ejecuta órdenes ni toca la bandeja. <span id="pie"></span></p>
+</main><script>
+const $=i=>document.getElementById(i),esc=s=>String(s??"").replace(/[&<>"]/g,c=>"&#"+c.charCodeAt(0)+";");
+const hora=t=>{if(!t)return"";const d=new Date(t*1e3),h=d.toLocaleTimeString("es-ES",{hour:"2-digit",minute:"2-digit"});return d.toDateString()==new Date().toDateString()?"las "+h:"el "+d.toLocaleDateString("es-ES",{day:"numeric",month:"short"})+" a las "+h};
+const dura=s=>{s=Math.max(0,s|0);const h=s/3600|0,m=(s%3600)/60|0;return h?h+" h "+m+" min":m?m+" min":s+" s"};
+// Qué vive en el PC: [motor, qué es, qué se pierde sin él, qué hace]
+const M=[["Mando","Faro y sus órdenes","No se reparten órdenes. Las notas de la bandeja esperan a que vuelva.","Reparte el trabajo y atiende la bandeja."],
+["Agentes","Hermes, Codex y Claude del PC","Desde el Mac no se ve si siguen trabajando.","Trabajos y tareas programadas del PC."],
+["IA local","La gráfica del PC","Sin noticias de los modelos locales, la voz ni el vídeo.","Modelos locales, voz y vídeo."],
+["Bóveda","Bibliotecario y Palantír","Sin noticias de las lecturas ni del repaso de notas.","Lecturas y repaso de notas."]];
+let D=null,ok=0;
+function motor(x,y,r,e,n){return `<g class="e-${e}">${e=="on"?`<circle class="halo" cx="${x}" cy="${y}" r="${r+7}"/>`:""}<circle class="tob" cx="${x}" cy="${y}" r="${r}"/><circle class="luz" cx="${x}" cy="${y}" r="${r*.62}"/>${e=="off"?`<path class="grieta" d="M${x-r*.5} ${y-r*.55}l${r*.42} ${r*.4}l${-r*.12} ${r*.3}l${r*.7} ${r*.45}"/>`:""}<text x="${x}" y="${y+r+16}">${n}</text></g>`}
+function pinta(){const b=document.body;if(!D)return;const mudo=Date.now()/1e3-ok>25,m=mudo?"duda":D.modo,par=D.causa=="parado",t=D.ahora+(Date.now()/1e3-ok);b.dataset.m=m;
+const T={alarma:"Hemos perdido estos motores",duda:"El PC no contesta: comprobando","sin-red":"El Mac está sin internet",vigila:"Todos los motores en marcha",arrancando:"Comprobando los motores"};
+$("t").textContent=mudo?"Tampoco llega la reserva del Mac":T[m]||T.arrancando;
+$("p").textContent=mudo?"Lo que ves es lo último que mandó el Mac. Puede estar dormido o sin red.":m=="alarma"?(par?"El PC está encendido y contesta, pero Faro no está en marcha. Puede haberse reiniciado y estar esperando a que alguien inicie sesión.":D.causa=="sin-red"?"El Mac se ha quedado sin internet, así que ahora no puede saber si el PC ha vuelto.":"El PC no contesta: apagado, bloqueado o sin red. Desde aquí no se puede distinguir."):
+m=="duda"?"Puede ser un corte breve. Si sigue callado minuto y medio, salta la alarma.":m=="sin-red"?"No puede saber cómo está el PC hasta que vuelva la conexión.":m=="vigila"?"Faro funciona en el PC. Esta reserva solo vigila.":"";
+$("d").textContent=mudo?"Último dato: "+hora(D.ahora):m=="alarma"?(D.ultimo_ok?"Última vez que contestó: "+hora(D.ultimo_ok)+", hace "+dura(t-D.ultimo_ok):D.desde?"Sin contacto al menos desde "+hora(D.desde)+". La reserva no vio la caída, pudo ser antes.":""):"";
+$("ir").hidden=m!="vigila";if(/^https?:/.test(D.pc))$("ir").href=D.pc;
+const e=m=="vigila"?"on":m=="alarma"?"off":"duda",mv=!mudo&&D.mac.at&&t-D.mac.at<90,nv=!mudo&&D.nube_at&&t-D.nube_at<900;
+$("nave").innerHTML=`<path class="casco ala" d="M104 96L6 168L14 206L112 190ZM296 96L394 168L386 206L288 190Z"/><path class="casco" d="M128 40H272L322 96L306 206L262 256H138L94 206L78 96Z"/><path class="casco ala" d="M168 40L180 18H220L232 40Z"/><rect class="baliza" x="188" y="6" width="24" height="12" rx="5"/>`+
+[[135,92],[200,92],[265,92],[200,176]].map(([x,y],i)=>motor(x,y,25,e,M[i][0])).join("")+motor(60,158,13,mv?"on":"duda","Mac")+motor(340,158,13,nv?"on":"duda","Nube");
+$("hp").textContent=m=="alarma"?"Motores perdidos":"Motores del PC";
+const S={on:"en marcha",off:"perdido",duda:"sin confirmar"};
+$("pc").innerHTML=M.map((x,i)=>`<li class="e-${e}"><b>${x[1]}</b><i>${m=="alarma"&&i?"sin señal":S[e]}</i><span>${x[m=="alarma"?2:3]}</span></li>`).join("");
+const a=D.mac,f=[a.cpu!=null&&"CPU "+Math.round(a.cpu)+" %",a.gpu!=null&&"gráfica "+a.gpu+" %",a.ram!=null&&"memoria "+Math.round(a.ram)+" %",a.cpu_temp&&a.cpu_temp+" °C"].filter(Boolean).join(" · ");
+let h=`<li class="e-${mv?"on":"duda"}"><b>Mac</b><i>${mv?"en marcha":"sin dato reciente"}</i><span>${esc(f)}</span></li>`;
+if(mv)h+=a.agentes.map(x=>`<li class="e-on"><b>${esc(x.name)}</b><i>trabaja</i><span>${esc(x.task)}</span></li>`).join("");
+const N={run:["on","trabaja"],callado:["duda","sin noticias"],bad:["off","falló"],ok:["","terminó"]};
+h+=D.nube.map(x=>{const n=N[x.state]||["",""];return`<li class="e-${n[0]}"><b>${esc(x.name)}</b><i>${n[1]}</i><span>${esc(x.task)} · ${hora(x.at).replace(/^las /,"")}</span></li>`}).join("");
+if(!D.nube.length)h+=`<li><b>Agentes de la nube</b><i></i><span>${nv?"Nadie ha informado en las últimas horas.":"No se ha podido leer su buzón."}</span></li>`;
+$("vivo").innerHTML=h;$("pie").textContent="Vigía "+D.vigia+(D.ip?" · en el móvil, con Tailscale: http://"+D.ip+":"+D.puerto:" · Tailscale no está activo en el Mac")}
+async function lee(){try{const r=await fetch("/api/reserva",{cache:"no-store",signal:AbortSignal.timeout?AbortSignal.timeout(8000):undefined});if(r.ok){D=await r.json();ok=Date.now()/1e3}}catch{}pinta();setTimeout(lee,4000)}
+lee()</script></body></html>
+"""
+
 _MAC = {"activas": {}, "t": 0}
 def informar_mac(gpu_maquina):
     fichas = {f["id"]: f for f in trabajo_mac(gpu_maquina)}
+    RES["fichas"], RES["fichas_at"] = list(fichas.values()), time.time()
+    if alarma(): return
     for fid, f in fichas.items():
         prev = _MAC["activas"].get(fid)
         if not prev or prev["task"] != f["task"] or time.time() - _MAC["t"] > 30: enviar(f)
@@ -522,9 +727,10 @@ def informar_mac(gpu_maquina):
 
 def bucle():
     ultimo, t_codex, t_upd, t_mac = None, 0, time.time(), 0
+    threading.Thread(target=reserva, daemon=True).start()
     while True:
         m = None
-        try: m = maquina(); enviar_maquina(m)          # cada 3 s: lo más en vivo posible sin cargar el Mac
+        try: m = maquina(); RES["maquina"], RES["maquina_at"] = m, time.time(); enviar_maquina(m)          # cada 3 s: lo más en vivo posible sin cargar el Mac
         except Exception as e: print("máquina:", e, flush=True)
         if time.time() - t_mac > 10:                    # cada 10 s: quién trabaja y en qué
             t_mac = time.time()
@@ -533,8 +739,8 @@ def bucle():
         if time.time() - t_codex > 20:
             t_codex = time.time()
             try:
-                r = estado()
-                if r and (r != ultimo or int(time.time()) % 60 < 20): enviar(r); ultimo = r
+                r = estado(); RES["codex"] = r if r and r["state"] == "run" else None
+                if r and not alarma() and (r != ultimo or int(time.time()) % 60 < 20): enviar(r); ultimo = r
             except Exception as e:
                 print("vigía:", e, flush=True)
         if time.time() - t_upd > 3600: t_upd = time.time(); autoactualizar()
