@@ -2559,13 +2559,13 @@
   "cloud": true,
   "name": "Claude · Mimo · video-plantas",
   "state": "run",
-  "task": "Vídeo explicativo sobre cómo crecen las plantas",
+  "task": "Renderizando el vídeo explicativo",
   "project": "Mimo",
-  "action": "think",
+  "action": "anim",
   "expect": 1800,
   "brand": "claude",
   "ttl": 3600,
-  "src_at": "2026-12-24T05:53:22+00:00",
-  "at": "2026-12-24T05:53:22+00:00"
+  "src_at": "2026-12-24T06:04:45+00:00",
+  "at": "2026-12-24T06:04:45+00:00"
  }
 ]
