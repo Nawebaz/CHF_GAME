@@ -2397,14 +2397,14 @@
   "cloud": true,
   "name": "Claude · Auditoria sistema · modelos",
   "state": "run",
-  "task": "Comparando modelos",
+  "task": "Preparando una comparación de modelos",
   "project": "Auditoria sistema",
-  "action": "think",
+  "action": "code",
   "expect": 1800,
   "brand": "claude",
   "ttl": 3600,
-  "src_at": "2026-12-24T05:49:37+00:00",
-  "at": "2026-12-24T05:49:37+00:00"
+  "src_at": "2026-12-24T06:05:38+00:00",
+  "at": "2026-12-24T06:05:38+00:00"
  },
  {
   "id": "claude-mimo-brazo",
