@@ -2619,10 +2619,10 @@
   "expect": 7200,
   "brand": "claude",
   "ttl": 3600,
-  "src_at": "2026-12-24T18:49:15+00:00",
-  "at": "2026-12-24T18:49:15+00:00",
-  "step": "Primera nota de lectura escrita",
-  "pct": 60.0
+  "src_at": "2026-12-24T18:54:21+00:00",
+  "at": "2026-12-24T18:54:21+00:00",
+  "step": "Ocho lecturas fundidas en un método",
+  "pct": 85.0
  },
  {
   "id": "claude-faro-reserva-mac",
