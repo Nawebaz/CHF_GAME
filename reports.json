@@ -2543,14 +2543,15 @@
   "kind": "agent",
   "cloud": true,
   "name": "Claude · Faro · relevo",
-  "state": "run",
+  "state": "ok",
   "task": "Relevo entre agentes sin cortes",
   "project": "Faro",
   "action": "code",
   "expect": 2700,
   "brand": "claude",
   "ttl": 3600,
-  "src_at": "2026-12-24T04:48:02+00:00",
-  "at": "2026-12-24T04:48:02+00:00"
+  "src_at": "2026-12-24T05:02:13+00:00",
+  "at": "2026-12-24T05:02:13+00:00",
+  "pct": 100.0
  }
 ]
