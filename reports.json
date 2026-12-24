@@ -2633,13 +2633,13 @@
   "task": "Reserva de emergencia de Faro en el Mac",
   "project": "Faro",
   "action": "code",
-  "pct": 85.0,
+  "pct": 90.0,
   "brand": "claude",
   "ttl": 3600,
-  "src_at": "2026-12-24T18:54:50+00:00",
-  "at": "2026-12-24T18:54:50+00:00",
-  "step": "Publicada; esperando a que el Mac la recoja",
-  "expect": 4200
+  "src_at": "2026-12-24T19:56:17+00:00",
+  "at": "2026-12-24T19:56:17+00:00",
+  "step": "La reserva ya funciona en el Mac; falta comprobar el rescate",
+  "expect": 5400
  },
  {
   "id": "claude-bibliotecario-kaggle",
