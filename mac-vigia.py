@@ -99,7 +99,7 @@ def maquina():
             "top": [{"name": n[:28], "cpu": round(c / ncpu, 1)} for c, _, n in top if c > 1],
             "fans": ventiladores(), "fan_diag": _FAN.get("diag")}
 
-VIGIA_V = "2026.12.24"
+VIGIA_V = "2026.12.24b"
 TEMP_PY = r"""
 import ctypes, ctypes.util, sys
 def lib(n):
@@ -514,14 +514,14 @@ def trabajo_mac(gpu_maquina=None):
 
 # ───────── La reserva de Faro (2026.12.24, pedido por Nawe: «puede el Mac soportar Faro mientras, a modo emergencia») ─────────
 # Si el PC deja de servir Faro, el Mac sirve http://<ip de Tailscale del Mac>:8787 en modo alarma: qué motores se han perdido, qué sigue en
-# marcha y desde cuándo. Es SOLO LECTURA: no lee la bandeja, no lanza órdenes ni escribe en la bóveda; así, cuando el PC vuelve, nada se hace dos veces.
+# marcha y desde cuándo. No reparte trabajo: no lee la bandeja, no lanza órdenes ni escribe en la bóveda; así, cuando el PC vuelve, nada se hace dos veces.
 # Escucha solo en este equipo y en la red de Tailscale; nunca en la wifi donde esté el Mac.
 PUERTO = int(os.environ.get("FARO_RESERVA_PUERTO", "8787"))
 BUZON = "https://raw.githubusercontent.com/Nawebaz/CHF_GAME/faro-buzon/reports.json"
 ESTADO_F = os.path.join(DEST, "reserva.json")
 CADA, TOPE_ALARMA, TOPE_VUELTA = 10, 90, 20   # s: cada cuánto se llama al PC, cuánto callado para dar la alarma y cuánto contestando para quitarla
 RES = {"modo": "arrancando", "causa": None, "ultimo_ok": None, "desde": None, "cambio": None, "maquina": None, "maquina_at": None, "fichas": [], "fichas_at": None,
-       "codex": None, "nube": [], "nube_at": None, "ip": None, "puerto": PUERTO, "visto": None}
+       "codex": None, "nube": [], "nube_at": None, "ip": None, "puerto": PUERTO, "visto": None, "rescate": None}
 
 def alarma(): return RES["modo"] == "alarma"
 
@@ -584,6 +584,26 @@ def leer_nube(informes, t):
         out.append({"name": str(r.get("name") or r.get("id") or "")[:60], "state": est, "task": str(r.get("task") or "")[:140], "at": at})
     return sorted(out, key=lambda x: ({"run": 0, "callado": 1, "bad": 2}.get(x["state"], 3), -x["at"]))[:12]
 
+# El rescate (2026.12.24b): el 24 dic se paró Faro con el PC encendido y bastó una conexión SSH del Mac para que volviera. Con el PC «parado», el Mac
+# entra con la clave que ya tiene (nunca pide ni crea ninguna) y da UNA orden fija: arrancar faro.service. Con el PC «mudo» no hace nada.
+# Para parar Faro a propósito sin que lo levante: touch ~/faro/EN_OBRAS en el PC, y borrarlo al acabar.
+SSH = ["ssh", "-T", "-o", "BatchMode=yes", "-o", "ConnectTimeout=6", "-o", "StrictHostKeyChecking=yes", "-l", os.environ.get("FARO_SSH_USUARIO", "iceland"), os.environ.get("FARO_SSH", "iceland")]
+ORDEN = "[ -e ~/faro/EN_OBRAS ] && exit 75; systemctl --user start faro.service"
+RESCATE_CADA, RESCATE_MAX, RESCATE_OLVIDA = 300, 3, 1800   # s entre intentos; tope por caída; s en marcha para que la siguiente cuente como otra caída
+
+def toca_rescate(R, t):
+    x = R.get("rescate")
+    if x and R["modo"] == "vigila" and R.get("cambio") and t - max(R["cambio"], x["at"]) > RESCATE_OLVIDA: R["rescate"] = x = None
+    return R["modo"] == "alarma" and R["causa"] == "parado" and (not x or (x["n"] < RESCATE_MAX and t - x["at"] >= RESCATE_CADA))
+
+def rescatar(R, t):
+    n = (R.get("rescate") or {"n": 0})["n"] + 1
+    try: rc = subprocess.run(SSH + [ORDEN], stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=30).returncode
+    except subprocess.TimeoutExpired: rc = -1
+    except OSError: rc = 255
+    R["rescate"] = {"n": n, "at": t, "que": {0: "dada", 75: "obras", 255: "sin-entrada", -1: "colgado"}.get(rc, "fallo"), "max": RESCATE_MAX}
+    print("rescate %d: %s (rc=%s)" % (n, R["rescate"]["que"], rc), flush=True)
+
 def ip_tailscale():
     m = re.search(r"\binet (100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d+\.\d+)\b", _run(["/sbin/ifconfig"]) or _run(["ifconfig"]))
     return m.group(1) if m else None
@@ -591,7 +611,7 @@ def ip_tailscale():
 def vista_reserva():
     t = time.time(); m = RES["maquina"] or {}
     quien = [{"name": f["name"], "task": f["task"]} for f in RES["fichas"] + ([RES["codex"]] if RES["codex"] else [])] if RES["fichas_at"] and t - RES["fichas_at"] < 90 else []
-    return {"ahora": t, "modo": RES["modo"], "causa": RES["causa"], "desde": RES["desde"], "ultimo_ok": RES["ultimo_ok"], "cambio": RES["cambio"], "pc": FARO,
+    return {"ahora": t, "modo": RES["modo"], "causa": RES["causa"], "desde": RES["desde"], "ultimo_ok": RES["ultimo_ok"], "cambio": RES["cambio"], "pc": FARO, "rescate": RES["rescate"],
             "mac": {**{k: m.get(k) for k in ("cpu", "gpu", "ram", "cpu_temp")}, "at": RES["maquina_at"], "agentes": quien},
             "nube": RES["nube"], "nube_at": RES["nube_at"], "ip": RES["ip"], "puerto": RES["puerto"], "vigia": VIGIA_V}
 
@@ -624,7 +644,7 @@ def reserva():
     """Hilo aparte: nada de lo que falle aquí puede parar al vigía."""
     srv, t_nube, t_ip = {}, 0, 0; os.makedirs(DEST, exist_ok=True)
     try:
-        g = json.load(open(ESTADO_F)); RES.update({k: g.get(k) for k in ("ultimo_ok", "desde", "causa", "cambio", "visto")})
+        g = json.load(open(ESTADO_F)); RES.update({k: g.get(k) for k in ("ultimo_ok", "desde", "causa", "cambio", "visto", "rescate")})
         if g.get("modo") == "alarma": RES["modo"] = "alarma"     # el vigía se reinicia al actualizarse: la alarma sigue
     except Exception: pass
     while True:
@@ -643,7 +663,8 @@ def reserva():
                 print("reserva:", antes, "→", RES["modo"], RES["causa"] or "", flush=True)
                 cafe(alarma())
             elif alarma() and not CAFE["p"]: cafe(True)
-            with open(ESTADO_F + ".tmp", "w") as f: json.dump({k: RES[k] for k in ("modo", "ultimo_ok", "desde", "causa", "cambio", "visto")}, f)
+            if toca_rescate(RES, time.time()): rescatar(RES, time.time())
+            with open(ESTADO_F + ".tmp", "w") as f: json.dump({k: RES[k] for k in ("modo", "ultimo_ok", "desde", "causa", "cambio", "visto", "rescate")}, f)
             os.replace(ESTADO_F + ".tmp", ESTADO_F)
             if time.time() - t_nube > (60 if RES["modo"] != "vigila" else 600):
                 t_nube = time.time(); RES["nube"] = leer_nube(json.loads(urllib.request.urlopen(BUZON, timeout=10).read()), t_nube); RES["nube_at"] = t_nube
@@ -673,10 +694,10 @@ li i{font-style:normal;font-size:14px;color:var(--e,var(--mute))}a{color:var(--o
 body[data-m=alarma]::before{content:"";position:fixed;inset:0;pointer-events:none;box-shadow:inset 0 0 70px #f0736e8c;animation:late 1.6s ease-in-out infinite}
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}
 </style></head><body data-m="arrancando"><main>
-<header><h1 id="t">Conectando con la reserva</h1><p id="p"></p><p class="meta" id="d"></p><a class="boton" id="ir" hidden>Abrir Faro en el PC</a></header>
+<header><h1 id="t">Conectando con la reserva</h1><p id="p"></p><p class="meta" id="d"></p><p id="r"></p><a class="boton" id="ir" hidden>Abrir Faro en el PC</a></header>
 <svg viewBox="0 0 400 270" role="img" aria-label="Popa de la nave: cuatro motores del PC y dos auxiliares, el Mac y la nube" id="nave"></svg>
 <div class="cols"><section><h2 id="hp">Motores del PC</h2><ul id="pc"></ul></section><section><h2>Lo que sigue en marcha</h2><ul id="vivo"></ul></section></div>
-<p class="meta">Reserva de solo lectura: enseña, pero no ejecuta órdenes ni toca la bandeja. <span id="pie"></span></p>
+<p class="meta">La reserva enseña y, si Faro se para con el PC encendido, intenta arrancarlo. No ejecuta otras órdenes ni toca la bandeja. <span id="pie"></span></p>
 </main><script>
 const $=i=>document.getElementById(i),esc=s=>String(s??"").replace(/[&<>"]/g,c=>"&#"+c.charCodeAt(0)+";");
 const hora=t=>{if(!t)return"";const d=new Date(t*1e3),h=d.toLocaleTimeString("es-ES",{hour:"2-digit",minute:"2-digit"});return d.toDateString()==new Date().toDateString()?"las "+h:"el "+d.toLocaleDateString("es-ES",{day:"numeric",month:"short"})+" a las "+h};
@@ -691,9 +712,11 @@ function motor(x,y,r,e,n){return `<g class="e-${e}">${e=="on"?`<circle class="ha
 function pinta(){const b=document.body;if(!D)return;const mudo=Date.now()/1e3-ok>25,m=mudo?"duda":D.modo,par=D.causa=="parado",t=D.ahora+(Date.now()/1e3-ok);b.dataset.m=m;
 const T={alarma:"Hemos perdido estos motores",duda:"El PC no contesta: comprobando","sin-red":"El Mac está sin internet",vigila:"Todos los motores en marcha",arrancando:"Comprobando los motores"};
 $("t").textContent=mudo?"Tampoco llega la reserva del Mac":T[m]||T.arrancando;
-$("p").textContent=mudo?"Lo que ves es lo último que mandó el Mac. Puede estar dormido o sin red.":m=="alarma"?(par?"El PC está encendido y contesta, pero Faro no está en marcha. Puede haberse reiniciado y estar esperando a que alguien inicie sesión.":D.causa=="sin-red"?"El Mac se ha quedado sin internet, así que ahora no puede saber si el PC ha vuelto.":"El PC no contesta: apagado, bloqueado o sin red. Desde aquí no se puede distinguir."):
+$("p").textContent=mudo?"Lo que ves es lo último que mandó el Mac. Puede estar dormido o sin red.":m=="alarma"?(par?"El PC está encendido y contesta, pero Faro no está en marcha. Puede haberse cerrado la sesión o estar reiniciado y sin iniciarla.":D.causa=="sin-red"?"El Mac se ha quedado sin internet, así que ahora no puede saber si el PC ha vuelto.":"El PC no contesta: apagado, bloqueado o sin red. Desde aquí no se puede distinguir."):
 m=="duda"?"Puede ser un corte breve. Si sigue callado minuto y medio, salta la alarma.":m=="sin-red"?"No puede saber cómo está el PC hasta que vuelva la conexión.":m=="vigila"?"Faro funciona en el PC. Esta reserva solo vigila.":"";
 $("d").textContent=mudo?"Último dato: "+hora(D.ahora):m=="alarma"?(D.ultimo_ok?"Última vez que contestó: "+hora(D.ultimo_ok)+", hace "+dura(t-D.ultimo_ok):D.desde?"Sin contacto al menos desde "+hora(D.desde)+". La reserva no vio la caída, pudo ser antes.":""):"";
+const x=D.rescate,Q=x&&{dada:"El PC ha aceptado la orden de arrancar Faro; esperando a que conteste.",obras:"Faro está parado a propósito, por obras.","sin-entrada":"El Mac no ha podido entrar en el PC para arrancarlo.",colgado:"El PC no ha terminado de responder a la orden.",fallo:"El PC no ha podido arrancar Faro."}[x.que];
+$("r").textContent=!mudo&&m=="alarma"&&x?`${Q} Intento ${x.n} de ${x.max}, a ${hora(x.at)}.${x.n>=x.max?" No habrá más: hace falta alguien en el PC.":""}`:"";
 $("ir").hidden=m!="vigila";if(/^https?:/.test(D.pc))$("ir").href=D.pc;
 const e=m=="vigila"?"on":m=="alarma"?"off":"duda",mv=!mudo&&D.mac.at&&t-D.mac.at<90,nv=!mudo&&D.nube_at&&t-D.nube_at<900;
 $("nave").innerHTML=`<path class="casco ala" d="M104 96L6 168L14 206L112 190ZM296 96L394 168L386 206L288 190Z"/><path class="casco" d="M128 40H272L322 96L306 206L262 256H138L94 206L78 96Z"/><path class="casco ala" d="M168 40L180 18H220L232 40Z"/><rect class="baliza" x="188" y="6" width="24" height="12" rx="5"/>`+
