@@ -2589,5 +2589,20 @@
    "at": "2026-12-24T06:17:50+00:00"
   },
   "pct": 88.0
+ },
+ {
+  "id": "claude-mimo-luz",
+  "kind": "agent",
+  "cloud": true,
+  "name": "Claude · Mimo · luz",
+  "state": "run",
+  "task": "Colocando las plantas según la luz",
+  "project": "Mimo",
+  "action": "think",
+  "expect": 1200,
+  "brand": "claude",
+  "ttl": 3600,
+  "src_at": "2026-12-24T07:18:19+00:00",
+  "at": "2026-12-24T07:18:19+00:00"
  }
 ]
