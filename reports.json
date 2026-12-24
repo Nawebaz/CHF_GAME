@@ -2640,5 +2640,22 @@
   "at": "2026-12-24T18:54:50+00:00",
   "step": "Publicada; esperando a que el Mac la recoja",
   "expect": 4200
+ },
+ {
+  "id": "claude-bibliotecario-kaggle",
+  "kind": "agent",
+  "cloud": true,
+  "name": "Claude · bibliotecario · lectores en Kaggle",
+  "state": "run",
+  "task": "Leyendo libros de dominio público en Kaggle",
+  "project": "bibliotecario",
+  "action": "write",
+  "step": "Prueba enviada, en cola",
+  "expect": 1800,
+  "brand": "claude",
+  "ttl": 3600,
+  "engine": "Qwen3-14B",
+  "src_at": "2026-12-24T19:10:55+00:00",
+  "at": "2026-12-24T19:10:55+00:00"
  }
 ]
