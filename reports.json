@@ -2684,13 +2684,13 @@
   "cloud": true,
   "name": "Claude · bibliotecario · personaje",
   "state": "run",
-  "task": "Preparando una animación en plastilina",
+  "task": "Animando una pieza corta",
   "project": "bibliotecario",
   "action": "anim",
-  "expect": 5400,
+  "expect": 3600,
   "brand": "claude",
   "ttl": 3600,
-  "src_at": "2026-12-24T21:33:37+00:00",
-  "at": "2026-12-24T21:33:37+00:00"
+  "src_at": "2026-12-24T21:41:41+00:00",
+  "at": "2026-12-24T21:41:41+00:00"
  }
 ]
