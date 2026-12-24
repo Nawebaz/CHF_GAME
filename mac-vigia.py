@@ -99,7 +99,7 @@ def maquina():
             "top": [{"name": n[:28], "cpu": round(c / ncpu, 1)} for c, _, n in top if c > 1],
             "fans": ventiladores(), "fan_diag": _FAN.get("diag")}
 
-VIGIA_V = "2026.12.24b"
+VIGIA_V = "2026.12.24c"
 TEMP_PY = r"""
 import ctypes, ctypes.util, sys
 def lib(n):
@@ -521,7 +521,7 @@ BUZON = "https://raw.githubusercontent.com/Nawebaz/CHF_GAME/faro-buzon/reports.j
 ESTADO_F = os.path.join(DEST, "reserva.json")
 CADA, TOPE_ALARMA, TOPE_VUELTA = 10, 90, 20   # s: cada cuánto se llama al PC, cuánto callado para dar la alarma y cuánto contestando para quitarla
 RES = {"modo": "arrancando", "causa": None, "ultimo_ok": None, "desde": None, "cambio": None, "maquina": None, "maquina_at": None, "fichas": [], "fichas_at": None,
-       "codex": None, "nube": [], "nube_at": None, "ip": None, "puerto": PUERTO, "visto": None, "rescate": None}
+       "codex": None, "nube": [], "nube_at": None, "ip": None, "puerto": PUERTO, "visto": None, "rescate": None, "ensayo": None}
 
 def alarma(): return RES["modo"] == "alarma"
 
@@ -596,6 +596,12 @@ def toca_rescate(R, t):
     if x and R["modo"] == "vigila" and R.get("cambio") and t - max(R["cambio"], x["at"]) > RESCATE_OLVIDA: R["rescate"] = x = None
     return R["modo"] == "alarma" and R["causa"] == "parado" and (not x or (x["n"] < RESCATE_MAX and t - x["at"] >= RESCATE_CADA))
 
+def ensayar(R, t):
+    """Con el PC bien, cada 6 h: ¿podría entrar el Mac si hiciera falta? Solo entra y sale («true»), no arranca ni para nada."""
+    try: ok = subprocess.run(SSH + ["true"], stdin=subprocess.DEVNULL, capture_output=True, timeout=20).returncode == 0
+    except (subprocess.TimeoutExpired, OSError): ok = False
+    R["ensayo"] = {"ok": ok, "at": t}; print("ensayo del rescate:", "listo" if ok else "el Mac no puede entrar en el PC", flush=True)
+
 def rescatar(R, t):
     n = (R.get("rescate") or {"n": 0})["n"] + 1
     try: rc = subprocess.run(SSH + [ORDEN], stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=30).returncode
@@ -611,7 +617,7 @@ def ip_tailscale():
 def vista_reserva():
     t = time.time(); m = RES["maquina"] or {}
     quien = [{"name": f["name"], "task": f["task"]} for f in RES["fichas"] + ([RES["codex"]] if RES["codex"] else [])] if RES["fichas_at"] and t - RES["fichas_at"] < 90 else []
-    return {"ahora": t, "modo": RES["modo"], "causa": RES["causa"], "desde": RES["desde"], "ultimo_ok": RES["ultimo_ok"], "cambio": RES["cambio"], "pc": FARO, "rescate": RES["rescate"],
+    return {"ahora": t, "modo": RES["modo"], "causa": RES["causa"], "desde": RES["desde"], "ultimo_ok": RES["ultimo_ok"], "cambio": RES["cambio"], "pc": FARO, "rescate": RES["rescate"], "ensayo": RES["ensayo"],
             "mac": {**{k: m.get(k) for k in ("cpu", "gpu", "ram", "cpu_temp")}, "at": RES["maquina_at"], "agentes": quien},
             "nube": RES["nube"], "nube_at": RES["nube_at"], "ip": RES["ip"], "puerto": RES["puerto"], "vigia": VIGIA_V}
 
@@ -664,6 +670,7 @@ def reserva():
                 cafe(alarma())
             elif alarma() and not CAFE["p"]: cafe(True)
             if toca_rescate(RES, time.time()): rescatar(RES, time.time())
+            if RES["modo"] == "vigila" and time.time() - (RES["ensayo"] or {"at": 0})["at"] > 21600: ensayar(RES, time.time())
             with open(ESTADO_F + ".tmp", "w") as f: json.dump({k: RES[k] for k in ("modo", "ultimo_ok", "desde", "causa", "cambio", "visto", "rescate")}, f)
             os.replace(ESTADO_F + ".tmp", ESTADO_F)
             if time.time() - t_nube > (60 if RES["modo"] != "vigila" else 600):
@@ -716,7 +723,7 @@ $("p").textContent=mudo?"Lo que ves es lo último que mandó el Mac. Puede estar
 m=="duda"?"Puede ser un corte breve. Si sigue callado minuto y medio, salta la alarma.":m=="sin-red"?"No puede saber cómo está el PC hasta que vuelva la conexión.":m=="vigila"?"Faro funciona en el PC. Esta reserva solo vigila.":"";
 $("d").textContent=mudo?"Último dato: "+hora(D.ahora):m=="alarma"?(D.ultimo_ok?"Última vez que contestó: "+hora(D.ultimo_ok)+", hace "+dura(t-D.ultimo_ok):D.desde?"Sin contacto al menos desde "+hora(D.desde)+". La reserva no vio la caída, pudo ser antes.":""):"";
 const x=D.rescate,Q=x&&{dada:"El PC ha aceptado la orden de arrancar Faro; esperando a que conteste.",obras:"Faro está parado a propósito, por obras.","sin-entrada":"El Mac no ha podido entrar en el PC para arrancarlo.",colgado:"El PC no ha terminado de responder a la orden.",fallo:"El PC no ha podido arrancar Faro."}[x.que];
-$("r").textContent=!mudo&&m=="alarma"&&x?`${Q} Intento ${x.n} de ${x.max}, a ${hora(x.at)}.${x.n>=x.max?" No habrá más: hace falta alguien en el PC.":""}`:"";
+$("r").textContent=!mudo&&m=="alarma"&&x?`${Q} Intento ${x.n} de ${x.max}, a ${hora(x.at)}.${x.n>=x.max?" No habrá más: hace falta alguien en el PC.":""}`:!mudo&&m=="vigila"&&D.ensayo?(D.ensayo.ok?"Si Faro se para con el PC encendido, el Mac puede entrar y arrancarlo.":"Aviso: el Mac no puede entrar en el PC, así que no podría arrancar Faro si se parase."):"";
 $("ir").hidden=m!="vigila";if(/^https?:/.test(D.pc))$("ir").href=D.pc;
 const e=m=="vigila"?"on":m=="alarma"?"off":"duda",mv=!mudo&&D.mac.at&&t-D.mac.at<90,nv=!mudo&&D.nube_at&&t-D.nube_at<900;
 $("nave").innerHTML=`<path class="casco ala" d="M104 96L6 168L14 206L112 190ZM296 96L394 168L386 206L288 190Z"/><path class="casco" d="M128 40H272L322 96L306 206L262 256H138L94 206L78 96Z"/><path class="casco ala" d="M168 40L180 18H220L232 40Z"/><rect class="baliza" x="188" y="6" width="24" height="12" rx="5"/>`+
