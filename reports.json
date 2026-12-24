@@ -2687,11 +2687,11 @@
   "task": "Animando una pieza corta",
   "project": "bibliotecario",
   "action": "anim",
-  "expect": 3600,
+  "expect": 5400,
   "brand": "claude",
   "ttl": 3600,
-  "src_at": "2026-12-24T21:41:41+00:00",
-  "at": "2026-12-24T21:41:41+00:00"
+  "src_at": "2026-12-24T22:29:06+00:00",
+  "at": "2026-12-24T22:29:06+00:00"
  },
  {
   "id": "claude-auditoria-coordina",
