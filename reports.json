@@ -2623,5 +2623,20 @@
   "at": "2026-12-24T18:49:15+00:00",
   "step": "Primera nota de lectura escrita",
   "pct": 60.0
+ },
+ {
+  "id": "claude-faro-reserva-mac",
+  "kind": "agent",
+  "cloud": true,
+  "name": "Claude · Faro · Reserva",
+  "state": "run",
+  "task": "Reserva de emergencia de Faro en el Mac",
+  "project": "Faro",
+  "action": "code",
+  "pct": 20.0,
+  "brand": "claude",
+  "ttl": 3600,
+  "src_at": "2026-12-24T18:49:31+00:00",
+  "at": "2026-12-24T18:49:31+00:00"
  }
 ]
