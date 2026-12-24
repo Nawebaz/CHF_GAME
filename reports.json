@@ -2616,10 +2616,12 @@
   "task": "Leyendo obras de dominio público",
   "project": "bibliotecario",
   "action": "write",
-  "expect": 1800,
+  "expect": 7200,
   "brand": "claude",
   "ttl": 3600,
-  "src_at": "2026-12-24T18:48:11+00:00",
-  "at": "2026-12-24T18:48:11+00:00"
+  "src_at": "2026-12-24T18:49:15+00:00",
+  "at": "2026-12-24T18:49:15+00:00",
+  "step": "Primera nota de lectura escrita",
+  "pct": 60.0
  }
 ]
