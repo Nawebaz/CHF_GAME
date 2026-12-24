@@ -2713,5 +2713,20 @@
    "text": "Empiezo la revisión",
    "at": "2026-12-24T22:22:50+00:00"
   }
+ },
+ {
+  "id": "claude-auditoria-critica",
+  "kind": "agent",
+  "cloud": true,
+  "name": "Opus · Auditoria sistema · critica",
+  "state": "run",
+  "task": "Lectura crítica independiente",
+  "project": "Auditoria sistema",
+  "action": "think",
+  "expect": 1200,
+  "ttl": 3600,
+  "engine": "opus",
+  "src_at": "2026-12-24T22:25:43+00:00",
+  "at": "2026-12-24T22:25:43+00:00"
  }
 ]
