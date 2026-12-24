@@ -2633,10 +2633,12 @@
   "task": "Reserva de emergencia de Faro en el Mac",
   "project": "Faro",
   "action": "code",
-  "pct": 20.0,
+  "pct": 85.0,
   "brand": "claude",
   "ttl": 3600,
-  "src_at": "2026-12-24T18:49:31+00:00",
-  "at": "2026-12-24T18:49:31+00:00"
+  "src_at": "2026-12-24T18:54:50+00:00",
+  "at": "2026-12-24T18:54:50+00:00",
+  "step": "Publicada; esperando a que el Mac la recoja",
+  "expect": 4200
  }
 ]
