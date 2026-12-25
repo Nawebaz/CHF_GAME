@@ -2937,15 +2937,15 @@
   "kind": "agent",
   "cloud": true,
   "name": "Claude · bibliotecario · equipo",
-  "state": "run",
+  "state": "ok",
   "task": "Coordinando cinco agentes",
   "project": "bibliotecario",
   "action": "think",
-  "pct": 10.0,
+  "pct": 100.0,
   "expect": 1800,
   "brand": "claude",
   "ttl": 3600,
-  "src_at": "2026-12-25T20:32:26+00:00",
-  "at": "2026-12-25T20:32:26+00:00"
+  "src_at": "2026-12-25T20:33:19+00:00",
+  "at": "2026-12-25T20:33:19+00:00"
  }
 ]
