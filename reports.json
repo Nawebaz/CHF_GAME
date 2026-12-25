@@ -2652,13 +2652,13 @@
   "task": "Leyendo libros de dominio público en Kaggle",
   "project": "bibliotecario",
   "action": "write",
-  "step": "En cola: Kaggle no arranca trabajos",
-  "expect": 7200,
+  "step": "Sigue en cola en Kaggle; sin empezar",
+  "expect": 86400,
   "brand": "claude",
   "ttl": 3600,
   "engine": "Qwen3-14B",
-  "src_at": "2026-12-24T19:28:19+00:00",
-  "at": "2026-12-24T19:28:19+00:00"
+  "src_at": "2026-12-25T10:00:43+00:00",
+  "at": "2026-12-25T10:00:43+00:00"
  },
  {
   "id": "claude-faro-sin-pc",
