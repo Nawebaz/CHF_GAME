@@ -2648,17 +2648,18 @@
   "kind": "agent",
   "cloud": true,
   "name": "Claude · bibliotecario · lectores en Kaggle",
-  "state": "run",
+  "state": "ok",
   "task": "Leyendo libros de dominio público en Kaggle",
   "project": "bibliotecario",
   "action": "write",
-  "step": "Sigue en cola en Kaggle; sin empezar",
+  "step": "Retirado: la lectura pasa al PC",
   "expect": 86400,
   "brand": "claude",
   "ttl": 3600,
   "engine": "Qwen3-14B",
-  "src_at": "2026-12-25T10:00:43+00:00",
-  "at": "2026-12-25T10:00:43+00:00"
+  "src_at": "2026-12-25T11:03:52+00:00",
+  "at": "2026-12-25T11:03:52+00:00",
+  "pct": 100.0
  },
  {
   "id": "claude-faro-sin-pc",
