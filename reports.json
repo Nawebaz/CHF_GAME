@@ -2614,17 +2614,17 @@
   "kind": "agent",
   "cloud": true,
   "name": "Claude · bibliotecario · lectura",
-  "state": "run",
+  "state": "ok",
   "task": "Leyendo obras de dominio público",
   "project": "bibliotecario",
   "action": "write",
   "expect": 7200,
   "brand": "claude",
   "ttl": 3600,
-  "src_at": "2026-12-24T20:19:58+00:00",
-  "at": "2026-12-24T20:19:58+00:00",
-  "step": "Primer guion con el método",
-  "pct": 98.0
+  "src_at": "2026-12-25T10:00:41+00:00",
+  "at": "2026-12-25T10:00:41+00:00",
+  "step": "Tanda cerrada",
+  "pct": 100.0
  },
  {
   "id": "claude-faro-reserva-mac",
