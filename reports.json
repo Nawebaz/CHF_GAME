@@ -2850,8 +2850,10 @@
   "expect": 1800,
   "brand": "claude",
   "ttl": 3600,
-  "src_at": "2026-12-25T20:20:20+00:00",
-  "at": "2026-12-25T20:20:20+00:00"
+  "src_at": "2026-12-25T20:37:26+00:00",
+  "at": "2026-12-25T20:37:26+00:00",
+  "step": "Generando los vídeos",
+  "pct": 60.0
  },
  {
   "id": "claude-bibliotecario-codigo",
