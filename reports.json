@@ -2827,16 +2827,16 @@
   "kind": "agent",
   "cloud": true,
   "name": "Claude · 3D printer · Kit",
-  "state": "run",
+  "state": "ok",
   "task": "Probando unas piezas",
   "project": "3D printer",
   "action": "code",
   "expect": 1800,
   "brand": "claude",
   "ttl": 3600,
-  "src_at": "2026-12-25T20:35:58+00:00",
-  "at": "2026-12-25T20:35:58+00:00",
-  "pct": 70.0
+  "src_at": "2026-12-25T20:48:54+00:00",
+  "at": "2026-12-25T20:48:54+00:00",
+  "pct": 100.0
  },
  {
   "id": "claude-3dprinter-videos",
