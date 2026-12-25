@@ -2396,7 +2396,7 @@
   "kind": "agent",
   "cloud": true,
   "name": "Claude · Auditoria sistema · modelos",
-  "state": "run",
+  "state": "bad",
   "task": "Preparando una comparación de modelos",
   "project": "Auditoria sistema",
   "action": "code",
@@ -2404,7 +2404,9 @@
   "brand": "claude",
   "ttl": 3600,
   "src_at": "2026-12-24T06:05:38+00:00",
-  "at": "2026-12-24T06:05:38+00:00"
+  "at": "2026-12-24T06:05:38+00:00",
+  "stale": true,
+  "stale_at": "2026-12-25T06:06:53+00:00"
  },
  {
   "id": "claude-mimo-brazo",
@@ -2475,19 +2477,19 @@
   "kind": "agent",
   "cloud": true,
   "name": "Claude · Máquina GTA",
-  "state": "run",
-  "task": "Corregir el borrador de hoy",
+  "state": "ok",
+  "task": "Secreto diario de GTA VI, en borrador",
   "project": "gta",
   "action": "write",
-  "pct": 70.0,
+  "pct": 100.0,
   "brand": "claude",
   "ttl": 3600,
-  "src_at": "2026-12-25T06:01:27+00:00",
-  "at": "2026-12-25T06:01:27+00:00",
+  "src_at": "2026-12-25T06:06:53+00:00",
+  "at": "2026-12-25T06:06:53+00:00",
   "say": {
    "to": "Nawe",
-   "text": "Corrijo el dibujo del borrador y lo pasa otro juez.",
-   "at": "2026-12-25T06:01:27+00:00"
+   "text": "Borrador corregido; el juez pide un rótulo más. Sin publicar.",
+   "at": "2026-12-25T06:06:53+00:00"
   }
  },
  {
