@@ -2909,12 +2909,12 @@
   "task": "Revisando una animación",
   "project": "bibliotecario",
   "action": "anim",
-  "pct": 10.0,
+  "pct": 60.0,
   "expect": 1800,
   "brand": "claude",
   "ttl": 3600,
-  "src_at": "2026-12-25T20:32:22+00:00",
-  "at": "2026-12-25T20:32:22+00:00"
+  "src_at": "2026-12-25T20:32:40+00:00",
+  "at": "2026-12-25T20:32:40+00:00"
  },
  {
   "id": "claude-bibliotecario-modelado",
