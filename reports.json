@@ -2826,16 +2826,15 @@
   "id": "claude-3dprinter-kit",
   "kind": "agent",
   "cloud": true,
-  "name": "Claude · 3D printer · kit",
-  "state": "ok",
-  "task": "Diseñando piezas",
+  "name": "Claude · 3D printer · Kit",
+  "state": "run",
+  "task": "Probando unas piezas",
   "project": "3D printer",
   "action": "code",
   "expect": 1800,
   "brand": "claude",
   "ttl": 3600,
-  "src_at": "2026-12-25T19:55:31+00:00",
-  "at": "2026-12-25T19:55:31+00:00",
-  "pct": 100.0
+  "src_at": "2026-12-25T20:15:15+00:00",
+  "at": "2026-12-25T20:15:15+00:00"
  }
 ]
