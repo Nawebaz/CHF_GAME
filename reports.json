@@ -2804,19 +2804,22 @@
   "cloud": true,
   "name": "Claude · 3D printer · lector",
   "state": "run",
-  "task": "Modelando una carcasa",
+  "task": "Carcasa lista para revisar",
   "project": "3D printer",
   "action": "model",
-  "pct": 55.0,
+  "pct": 90.0,
   "expect": 1800,
   "brand": "claude",
   "ttl": 3600,
-  "src_at": "2026-12-25T11:49:08+00:00",
-  "at": "2026-12-25T11:49:08+00:00",
+  "src_at": "2026-12-25T11:54:49+00:00",
+  "at": "2026-12-25T11:54:49+00:00",
   "say": {
    "to": "Nawe",
-   "text": "Empiezo a elegir la electrónica",
-   "at": "2026-12-25T11:42:41+00:00"
+   "text": "Carcasa modelada, falta probarla",
+   "at": "2026-12-25T11:54:49+00:00"
+  },
+  "artifact": {
+   "name": "Carcasa gótica"
   }
  }
 ]
