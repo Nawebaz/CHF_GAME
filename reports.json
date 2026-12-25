@@ -2477,19 +2477,19 @@
   "kind": "agent",
   "cloud": true,
   "name": "Claude · Máquina GTA",
-  "state": "ok",
-  "task": "Secreto diario de GTA VI, en borrador",
+  "state": "run",
+  "task": "Última corrección del borrador de hoy",
   "project": "gta",
   "action": "write",
-  "pct": 100.0,
+  "pct": 80.0,
   "brand": "claude",
   "ttl": 3600,
-  "src_at": "2026-12-25T06:06:53+00:00",
-  "at": "2026-12-25T06:06:53+00:00",
+  "src_at": "2026-12-25T06:07:15+00:00",
+  "at": "2026-12-25T06:07:15+00:00",
   "say": {
    "to": "Nawe",
-   "text": "Borrador corregido; el juez pide un rótulo más. Sin publicar.",
-   "at": "2026-12-25T06:06:53+00:00"
+   "text": "Añado un rótulo al borrador y lo pasa otro juez.",
+   "at": "2026-12-25T06:07:15+00:00"
   }
  },
  {
