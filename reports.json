@@ -2843,17 +2843,17 @@
   "kind": "agent",
   "cloud": true,
   "name": "Claude · 3D printer · vídeos",
-  "state": "run",
+  "state": "ok",
   "task": "Preparando vídeos explicativos",
   "project": "3D printer",
   "action": "anim",
   "expect": 1800,
   "brand": "claude",
   "ttl": 3600,
-  "src_at": "2026-12-25T21:17:42+00:00",
-  "at": "2026-12-25T21:17:42+00:00",
+  "src_at": "2026-12-25T21:22:25+00:00",
+  "at": "2026-12-25T21:22:25+00:00",
   "step": "Generando los vídeos",
-  "pct": 90.0
+  "pct": 100.0
  },
  {
   "id": "claude-bibliotecario-codigo",
