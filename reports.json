@@ -2804,22 +2804,22 @@
   "cloud": true,
   "name": "Claude · 3D printer · lector",
   "state": "run",
-  "task": "Cerrando el manual de montaje",
+  "task": "Manual de montaje entregado",
   "project": "3D printer",
   "action": "write",
-  "pct": 90.0,
+  "pct": 95.0,
   "expect": 1800,
   "brand": "claude",
   "ttl": 3600,
-  "src_at": "2026-12-25T12:55:13+00:00",
-  "at": "2026-12-25T12:55:13+00:00",
+  "src_at": "2026-12-25T12:57:54+00:00",
+  "at": "2026-12-25T12:57:54+00:00",
   "say": {
    "to": "Nawe",
-   "text": "Tres jueces miran la carcasa",
-   "at": "2026-12-25T12:40:49+00:00"
+   "text": "Manual de montaje listo",
+   "at": "2026-12-25T12:57:54+00:00"
   },
   "artifact": {
-   "name": "Carcasa gótica"
+   "name": "Manual de montaje"
   }
  }
 ]
