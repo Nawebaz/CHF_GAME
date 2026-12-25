@@ -2873,16 +2873,16 @@
   "kind": "agent",
   "cloud": true,
   "name": "Claude · bibliotecario · guion",
-  "state": "run",
+  "state": "ok",
   "task": "Revisando un guion",
   "project": "bibliotecario",
   "action": "write",
-  "pct": 60.0,
+  "pct": 100.0,
   "expect": 1800,
   "brand": "claude",
   "ttl": 3600,
-  "src_at": "2026-12-25T20:32:42+00:00",
-  "at": "2026-12-25T20:32:42+00:00"
+  "src_at": "2026-12-25T20:32:56+00:00",
+  "at": "2026-12-25T20:32:56+00:00"
  },
  {
   "id": "claude-bibliotecario-ideas",
