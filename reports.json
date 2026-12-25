@@ -2686,16 +2686,15 @@
   "kind": "agent",
   "cloud": true,
   "name": "Claude · bibliotecario · personaje",
-  "state": "ok",
+  "state": "run",
   "task": "Animando una pieza corta",
   "project": "bibliotecario",
-  "action": "anim",
+  "action": "model",
   "expect": 7200,
   "brand": "claude",
   "ttl": 3600,
-  "src_at": "2026-12-25T10:08:00+00:00",
-  "at": "2026-12-25T10:08:00+00:00",
-  "pct": 100.0
+  "src_at": "2026-12-25T21:28:05+00:00",
+  "at": "2026-12-25T21:28:05+00:00"
  },
  {
   "id": "claude-auditoria-coordina",
