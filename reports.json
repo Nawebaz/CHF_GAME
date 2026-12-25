@@ -2836,5 +2836,20 @@
   "ttl": 3600,
   "src_at": "2026-12-25T20:15:15+00:00",
   "at": "2026-12-25T20:15:15+00:00"
+ },
+ {
+  "id": "claude-3dprinter-videos",
+  "kind": "agent",
+  "cloud": true,
+  "name": "Claude · 3D printer · vídeos",
+  "state": "run",
+  "task": "Preparando vídeos explicativos",
+  "project": "3D printer",
+  "action": "anim",
+  "expect": 1800,
+  "brand": "claude",
+  "ttl": 3600,
+  "src_at": "2026-12-25T20:20:20+00:00",
+  "at": "2026-12-25T20:20:20+00:00"
  }
 ]
