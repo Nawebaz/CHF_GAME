@@ -2781,5 +2781,19 @@
   "ttl": 3600,
   "src_at": "2026-12-25T07:32:33+00:00",
   "at": "2026-12-25T07:32:33+00:00"
+ },
+ {
+  "id": "claude-faro-2027",
+  "kind": "agent",
+  "cloud": true,
+  "name": "Claude · Faro · 2027",
+  "state": "run",
+  "task": "Preparando la actualización de Faro",
+  "project": "Faro",
+  "action": "code",
+  "brand": "claude",
+  "ttl": 3600,
+  "src_at": "2026-12-25T07:33:34+00:00",
+  "at": "2026-12-25T07:33:34+00:00"
  }
 ]
