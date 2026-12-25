@@ -2771,15 +2771,16 @@
   "kind": "agent",
   "cloud": true,
   "name": "Claude · Auditoria sistema · coordinación",
-  "state": "run",
-  "task": "Revisando cómo se coordinan los agentes",
+  "state": "ok",
+  "task": "Revisión terminada",
   "project": "Auditoria sistema",
   "action": "think",
   "expect": 1800,
   "brand": "claude",
   "ttl": 3600,
-  "src_at": "2026-12-25T07:32:33+00:00",
-  "at": "2026-12-25T07:32:33+00:00"
+  "src_at": "2026-12-25T09:34:42+00:00",
+  "at": "2026-12-25T09:34:42+00:00",
+  "pct": 100.0
  },
  {
   "id": "claude-faro-2027",
