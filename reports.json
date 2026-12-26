@@ -2477,19 +2477,19 @@
   "kind": "agent",
   "cloud": true,
   "name": "Claude · Máquina GTA",
-  "state": "ok",
-  "task": "Secreto de GTA VI programado",
+  "state": "run",
+  "task": "Secreto diario de GTA VI, en borrador",
   "project": "gta",
   "action": "write",
-  "pct": 100.0,
+  "pct": 5.0,
   "brand": "claude",
   "ttl": 3600,
-  "src_at": "2026-12-25T07:54:22+00:00",
-  "at": "2026-12-25T07:54:22+00:00",
+  "src_at": "2026-12-26T05:08:23+00:00",
+  "at": "2026-12-26T05:08:23+00:00",
   "say": {
    "to": "Nawe",
-   "text": "Vídeo aprobado por su autoría y programado para el 26 de diciembre.",
-   "at": "2026-12-25T07:54:22+00:00"
+   "text": "Empiezo por revisar lo que quedó de ayer",
+   "at": "2026-12-26T05:08:23+00:00"
   }
  },
  {
