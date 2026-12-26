@@ -2598,16 +2598,15 @@
   "kind": "agent",
   "cloud": true,
   "name": "Claude · Mimo · luz",
-  "state": "ok",
-  "task": "Buscando una luz de cultivo",
+  "state": "run",
+  "task": "Recalculando el calendario de siembra",
   "project": "Mimo",
   "action": "think",
-  "expect": 900,
+  "expect": 1500,
   "brand": "claude",
   "ttl": 3600,
-  "src_at": "2026-12-24T09:31:11+00:00",
-  "at": "2026-12-24T09:31:11+00:00",
-  "pct": 100.0
+  "src_at": "2026-12-26T02:16:27+00:00",
+  "at": "2026-12-26T02:16:27+00:00"
  },
  {
   "id": "claude-bibliotecario-lectura",
