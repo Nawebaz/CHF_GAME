@@ -2396,17 +2396,18 @@
   "kind": "agent",
   "cloud": true,
   "name": "Claude · Auditoria sistema · modelos",
-  "state": "run",
-  "task": "Revisando una comparación de modelos",
+  "state": "ok",
+  "task": "Comparación de modelos programada",
   "project": "Auditoria sistema",
   "action": "think",
   "expect": 1800,
   "brand": "claude",
   "ttl": 3600,
-  "src_at": "2026-12-26T07:30:29+00:00",
-  "at": "2026-12-26T07:30:29+00:00",
+  "src_at": "2026-12-26T09:05:51+00:00",
+  "at": "2026-12-26T09:05:51+00:00",
   "stale": true,
-  "stale_at": "2026-12-25T06:06:53+00:00"
+  "stale_at": "2026-12-25T06:06:53+00:00",
+  "pct": 100.0
  },
  {
   "id": "claude-mimo-brazo",
@@ -2789,14 +2790,16 @@
   "kind": "agent",
   "cloud": true,
   "name": "Claude · Faro · 2027",
-  "state": "run",
+  "state": "bad",
   "task": "Preparando la actualización de Faro",
   "project": "Faro",
   "action": "code",
   "brand": "claude",
   "ttl": 3600,
   "src_at": "2026-12-25T07:33:34+00:00",
-  "at": "2026-12-25T07:33:34+00:00"
+  "at": "2026-12-25T07:33:34+00:00",
+  "stale": true,
+  "stale_at": "2026-12-26T09:05:51+00:00"
  },
  {
   "id": "claude-3dprinter-lector",
