@@ -2478,19 +2478,19 @@
   "kind": "agent",
   "cloud": true,
   "name": "Claude · Máquina GTA",
-  "state": "ok",
+  "state": "run",
   "task": "Secreto diario de GTA VI, en borrador",
   "project": "gta",
   "action": "write",
-  "pct": 100.0,
+  "pct": 5.0,
   "brand": "claude",
   "ttl": 3600,
-  "src_at": "2026-12-26T05:50:26+00:00",
-  "at": "2026-12-26T05:50:26+00:00",
+  "src_at": "2026-12-27T05:08:40+00:00",
+  "at": "2026-12-27T05:08:40+00:00",
   "say": {
    "to": "Nawe",
-   "text": "Borrador listo y revisado por un juez aparte; sin publicar",
-   "at": "2026-12-26T05:50:26+00:00"
+   "text": "Reviso los borradores pendientes y su juez",
+   "at": "2026-12-27T05:08:40+00:00"
   }
  },
  {
@@ -2806,7 +2806,7 @@
   "kind": "agent",
   "cloud": true,
   "name": "Claude · 3D printer · lector",
-  "state": "run",
+  "state": "bad",
   "task": "Propuesta nueva de carcasa lista",
   "project": "3D printer",
   "action": "model",
@@ -2823,7 +2823,9 @@
   },
   "artifact": {
    "name": "Manual de montaje"
-  }
+  },
+  "stale": true,
+  "stale_at": "2026-12-27T05:08:40+00:00"
  },
  {
   "id": "claude-3dprinter-kit",
