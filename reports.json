@@ -2961,14 +2961,15 @@
   "kind": "agent",
   "cloud": true,
   "name": "Claude · Auditoria sistema · consulta",
-  "state": "run",
-  "task": "Consultando documentación",
+  "state": "ok",
+  "task": "Consulta de documentación terminada",
   "project": "Auditoria sistema",
   "action": "think",
   "expect": 1800,
   "brand": "claude",
   "ttl": 3600,
-  "src_at": "2026-12-27T07:27:33+00:00",
-  "at": "2026-12-27T07:27:33+00:00"
+  "src_at": "2026-12-27T07:29:40+00:00",
+  "at": "2026-12-27T07:29:40+00:00",
+  "pct": 100.0
  }
 ]
