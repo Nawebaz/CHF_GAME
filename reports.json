@@ -2970,5 +2970,26 @@
   "src_at": "2026-12-27T07:29:40+00:00",
   "at": "2026-12-27T07:29:40+00:00",
   "pct": 100.0
+ },
+ {
+  "id": "claude-ideaslab-personaje",
+  "kind": "agent",
+  "cloud": true,
+  "name": "Claude · Ideas Lab",
+  "state": "run",
+  "task": "Prueba su personaje nuevo en la oficina",
+  "project": "Ideas Lab",
+  "action": "code",
+  "pct": 80.0,
+  "expect": 1200,
+  "brand": "claude",
+  "ttl": 3600,
+  "src_at": "2026-12-27T12:04:29+00:00",
+  "at": "2026-12-27T12:04:29+00:00",
+  "say": {
+   "to": "Nawe",
+   "text": "Eva Luando ya está en la oficina",
+   "at": "2026-12-27T12:04:29+00:00"
+  }
  }
 ]
