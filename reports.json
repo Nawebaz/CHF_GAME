@@ -3037,15 +3037,16 @@
   "cloud": true,
   "desde": "2026-12-28T15:28:03+00:00",
   "hilo": "9gm7GtYZ",
-  "name": "Claude · Auditoria sistema · Revisión general",
-  "state": "run",
-  "task": "Revisando el sistema",
+  "name": "Claude · Auditoria sistema · sistema",
+  "state": "ok",
+  "task": "Revision del sistema terminada",
   "project": "Auditoria sistema",
   "action": "think",
   "expect": 3600,
   "brand": "claude",
   "ttl": 3600,
-  "src_at": "2026-12-28T15:28:03+00:00",
-  "at": "2026-12-28T15:28:03+00:00"
+  "src_at": "2026-12-28T17:20:13+00:00",
+  "at": "2026-12-28T17:20:13+00:00",
+  "pct": 100.0
  }
 ]
