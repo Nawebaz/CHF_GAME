@@ -15,6 +15,19 @@ PLIST = os.path.join(HOME, "Library", "LaunchAgents", "com.faro.vigia.plist")
 ACT = [("apply_patch", "code", "edita código"), ("web_search", "web", "busca en la web"), ("update_plan", "think", "planifica"),
        ("shell", "system", "ejecuta comandos"), ("exec_command", "system", "ejecuta comandos")]
 
+INTERNO = re.compile(r"(?:\s|\\n)*(<|You are |# AGENTS|# Context from|# Files mentioned)")   # instrucciones de Codex, no el encargo
+def codex_datos(lineas):
+    """Carpeta, modelo e inicio del turno, de su propio registro."""
+    d = {}
+    for ln in lineas:
+        if not re.search(r'"(session_meta|turn_context|task_started|turn_started)"', ln): continue
+        try: j = json.loads(ln); p = j.get("payload") if isinstance(j.get("payload"), dict) else j
+        except (ValueError, AttributeError): continue
+        for k in ("cwd", "model"):
+            if isinstance(p.get(k), str) and p[k]: d[k] = p[k]
+        if {p.get("type"), j.get("type")} & {"task_started", "turn_started"} and isinstance(j.get("timestamp"), str): d["desde"] = j["timestamp"]
+    return d
+
 def estado(root=os.path.join(HOME, ".codex", "sessions")):
     newest = None
     for dp, _, fns in os.walk(root):
@@ -33,14 +46,16 @@ def estado(root=os.path.join(HOME, ".codex", "sessions")):
     task = ""
     for ln in head:
         if '"role": "user"' in ln or '"role":"user"' in ln or "user_message" in ln:
-            m = re.search(r'"(?:text|message)"\s*:\s*"((?:[^"\\]|\\.){8,})"', ln)
-            if m and not m.group(1).startswith("<"):
+            m = next((x for x in re.finditer(r'"(?:text|message)"\s*:\s*"((?:[^"\\]|\\.){8,})"', ln) if not INTERNO.match(x.group(1))), None)
+            if m:
                 task = json.loads('"%s"' % m.group(1))[:70]; break
     action, label = None, ""
     for ln in reversed(tail[-80:]):
         hit = next(((a, l) for k, a, l in ACT if '"%s"' % k in ln), None)
         if hit: action, label = hit; break
-    return {"id": "codex-mac", "kind": "agent", "name": "Codex · Mac", "brand": "gpt", "state": "run" if busy else "ok",
+    d = codex_datos(head + tail)
+    return {**({"carpeta": d["cwd"][:300]} if d.get("cwd") else {}), **({"engine": d["model"]} if d.get("model") else {}), **({"desde": d["desde"]} if busy and d.get("desde") else {}),
+            "id": "codex-mac", "kind": "agent", "name": "Codex · Mac", "brand": "gpt", "state": "run" if busy else "ok",
             "action": action if busy else None, "ttl": 300,
             "task": ((label + " · ") if busy and label else "") + (task or ("activo" if busy else "sin actividad reciente"))}
 
@@ -99,7 +114,7 @@ def maquina():
             "top": [{"name": n[:28], "cpu": round(c / ncpu, 1)} for c, _, n in top if c > 1],
             "fans": ventiladores(), "fan_diag": _FAN.get("diag")}
 
-VIGIA_V = "2026.12.28"
+VIGIA_V = "2026.12.28b"
 TEMP_PY = r"""
 import ctypes, ctypes.util, sys
 def lib(n):
@@ -442,7 +457,7 @@ def claude_mac_todas(root=os.path.join(HOME, ".claude", "projects"), ahora=None)
         clave = re.sub(r"[^0-9A-Za-z]", "", os.path.basename(fp).replace(".jsonl", ""))[:8]   # 5.30.0: una ficha por sesión. El identificador sale siempre de su archivo: si dependiera de cuál escribió la última, se cruzarían y Faro las daría por terminadas
         out.append({"id": "mac-trabajo-claude-code-" + clave, "kind": "agent", "name": "Claude Code · Mac", "_de": carpeta[:24] or clave,
                 **({"desde": inicio} if isinstance(inicio, str) else {}), **({"engine": motor} if motor else {}), "brand": "claude", "state": "run", "action": ult[0],
-                "project": proyecto_de(carpeta + " " + titulo), "ttl": 60,
+                "project": proyecto_de(carpeta + " " + titulo), **({"carpeta": cwd[:300]} if cwd else {}), "ttl": 60,   # la carpeta la usa Faro para saber el proyecto; no la guarda
                 "task": " · ".join(x for x in (ult[1][:1].upper() + ult[1][1:], ("en " + carpeta) if carpeta else "", ("«%s»" % titulo) if titulo else "") if x)[:160]})
     for f in out:
         de = f.pop("_de")
@@ -465,7 +480,7 @@ def hermes_mac(db=os.path.join(HOME, ".hermes", "state.db"), ahora=None):
     try:
         cols = lambda tb: [r[1] for r in con.execute("PRAGMA table_info(%s)" % tb)]
         sc, lc = cols("sessions"), cols("session_turn_leases")
-        quiero = [c for c in ("id", "title", "ended_at", "last_activity_at", "updated_at") if c in sc]
+        quiero = [c for c in ("id", "title", "ended_at", "last_activity_at", "updated_at", "model", "cwd") if c in sc]
         if "id" not in quiero: return None
         filas = [dict(zip(quiero, r)) for r in con.execute("SELECT %s FROM sessions ORDER BY rowid DESC LIMIT 30" % ", ".join(quiero))]
         turno = {i for i, ex in con.execute("SELECT session_id, expires_at FROM session_turn_leases") if seg(ex) > ahora} if {"session_id", "expires_at"} <= set(lc) else set()
@@ -474,6 +489,7 @@ def hermes_mac(db=os.path.join(HOME, ".hermes", "state.db"), ahora=None):
         if r["id"] in turno or (not r.get("ended_at") and ahora - (seg(r.get("last_activity_at")) or seg(r.get("updated_at"))) < 120):
             t = re.sub(r"\s+", " ", str(r.get("title") or "")).strip()[:56]
             return {"id": "mac-trabajo-hermes", "kind": "agent", "name": "Hermes · Mac", "brand": "hermes", "state": "run", "action": "think", "project": proyecto_de(t),
+                    **({"engine": str(r["model"]).rsplit("/", 1)[-1][:32]} if r.get("model") else {}), **({"carpeta": str(r["cwd"])[:300]} if r.get("cwd") else {}),
                     "task": "Trabaja" + (" · «%s»" % t if t else ""), "ttl": 60}
     return None
 
