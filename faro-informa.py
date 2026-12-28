@@ -12,12 +12,13 @@ Caducidad: cada envío marca como caducados (state bad + stale) los informes «r
 max(ttl, expect, 24 h) sin noticias. No toca su at/src_at: es la hora de su última noticia real y Faro no los reimporta.
 Solo barrer, sin informar: python3 faro-informa.py --caducar
 """
-import argparse, datetime, json, os, subprocess, sys, time
+import argparse, datetime, json, os, re, subprocess, sys, time
 p = argparse.ArgumentParser()
-for a in ("id", "name", "state", "task", "project", "action", "step", "artifact", "say", "to", "brand", "notes", "notes-kind", "expert", "engine", "need"): p.add_argument("--" + a)  # --engine: motor real; --need: qué necesitas de Nawe
+for a in ("id", "name", "state", "task", "project", "action", "step", "artifact", "say", "to", "brand", "notes", "notes-kind", "expert", "engine", "need", "desde", "hilo"): p.add_argument("--" + a)  # --engine: motor real; --need: qué necesitas de Nawe
 p.add_argument("--pct", type=float); p.add_argument("--expect", type=int, help="segundos hasta tu siguiente noticia (si vas a estar un rato en un cálculo largo, dilo aquí)"); p.add_argument("--ttl", type=int, default=3600)
 p.add_argument("--kind", choices=["run", "agent"], help="agent: sale como agente trabajando en la oficina; run: tarea de fondo")
 p.add_argument("--caducar", action="store_true", help="solo barre los informes run abandonados y publica")
+p.add_argument("--auto", action="store_true", help="lo usa faro-nube.py: aviso automático del hilo")
 p.add_argument("--json", help='campos extra genéricos, p. ej. {"gta": {...}} (solo se admite "gta")')
 a = p.parse_args()
 if not a.id and not a.caducar: sys.exit("falta --id")
@@ -60,6 +61,16 @@ for intento in range(4):
     upd = {k: v for k, v in {"name": a.name, "state": a.state, "task": a.task, "project": a.project, "action": a.action,
            "step": a.step, "pct": a.pct, "expect": a.expect, "brand": a.brand or ("claude" if a.name and "claude" in a.name.lower() else None), "ttl": a.ttl, "expert": a.expert, "engine": a.engine, "need": a.need}.items() if v is not None}
     if a.kind: r["kind"] = a.kind
+    # 5.30.0: desde cuándo dura esta tanda y de qué hilo de la nube es, para que Faro una el aviso automático con el escrito a mano
+    if a.state == "run":
+        if a.desde: r["desde"] = a.desde
+        else:
+            try: callado = (ahora - datetime.datetime.fromisoformat(r.get("src_at") or r.get("at"))).total_seconds()
+            except (TypeError, ValueError): callado = 9e9
+            if r.get("state") != "run" or not r.get("desde") or callado > 3 * 3600: r["desde"] = now   # un «run» olvidado de ayer no es esta tanda
+    hilo = a.hilo or re.sub(r"[^0-9A-Za-z]", "", os.environ.get("CLAUDE_CODE_REMOTE_SESSION_ID", ""))[-8:]
+    if hilo: r["hilo"] = hilo
+    if a.auto: r["auto"] = True
     if a.state == "run" and a.pct is None and (r.get("pct") or 0) >= 100: r.pop("pct")   # retoma el trabajo: el 100 % era de la tanda anterior
     r.update(upd); r["src_at"] = now; r["at"] = now; r["cloud"] = True  # Faro solo importa si cambia "at"
     if a.artifact: r["artifact"] = {"name": a.artifact}

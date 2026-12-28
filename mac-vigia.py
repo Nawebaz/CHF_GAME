@@ -99,7 +99,7 @@ def maquina():
             "top": [{"name": n[:28], "cpu": round(c / ncpu, 1)} for c, _, n in top if c > 1],
             "fans": ventiladores(), "fan_diag": _FAN.get("diag")}
 
-VIGIA_V = "2026.12.24c"
+VIGIA_V = "2026.12.28"
 TEMP_PY = r"""
 import ctypes, ctypes.util, sys
 def lib(n):
@@ -402,19 +402,19 @@ def animador_mac(P, G, gpu_maquina=None):
 CLAUDE_VERBO = {"Bash": ("system", "ejecuta una orden"), "Edit": ("code", "edita"), "Write": ("code", "escribe"), "MultiEdit": ("code", "edita"), "Read": ("code", "lee"),
                 "Grep": ("code", "busca en el código"), "Glob": ("code", "busca archivos"), "WebSearch": ("web", "busca en la web"), "WebFetch": ("web", "lee una página web"),
                 "Task": ("think", "reparte trabajo a ayudantes"), "Agent": ("think", "reparte trabajo a ayudantes")}
-def claude_mac(root=os.path.join(HOME, ".claude", "projects"), ahora=None):
+def claude_mac_todas(root=os.path.join(HOME, ".claude", "projects"), ahora=None):
     """2026.12.23: Claude Code piensa en la nube y casi no gasta CPU, así que no salía. Se lee el final de su registro más reciente:
     turno abierto = trabaja. Solo sale qué hace, la carpeta y el título; nunca mensajes, órdenes ni rutas."""
-    ahora = ahora or time.time(); cand = []
+    ahora = ahora or time.time(); cand = []; out = []
     try:
         for d in os.scandir(root):
             if d.is_dir(): cand += [(e.stat().st_mtime, e.path) for e in os.scandir(d.path) if e.name.endswith(".jsonl") and not e.name.startswith("agent-")]
-    except OSError: return None
+    except OSError: return out
     for m, fp in sorted(cand, reverse=True)[:4]:
         if ahora - m > 1800: break
         with open(fp, "rb") as f:
             f.seek(0, 2); n = f.tell(); f.seek(max(0, n - 4194304)); lineas = f.read().decode("utf-8", "replace").splitlines()
-        cwd = titulo = ""; fin = None; pend = {}; ult = ("think", "piensa")
+        cwd = titulo = motor = ""; inicio = None; fin = None; pend = {}; ult = ("think", "piensa")
         for ln in lineas:
             try: j = json.loads(ln)
             except ValueError: continue
@@ -425,7 +425,7 @@ def claude_mac(root=os.path.join(HOME, ".claude", "projects"), ahora=None):
             msg = j.get("message") if isinstance(j.get("message"), dict) else {}; c = msg.get("content")
             c = [b for b in c if isinstance(b, dict)] if isinstance(c, list) else [{"type": "text", "text": str(c or "")}]
             if tp == "assistant":
-                fin = msg.get("stop_reason") in ("end_turn", "stop_sequence")
+                fin = msg.get("stop_reason") in ("end_turn", "stop_sequence"); mm = re.match(r"claude-([a-z]+)", str(msg.get("model") or "")); motor = mm.group(1).capitalize() if mm else motor
                 for b in c:
                     if b.get("type") != "tool_use": continue
                     fin = False; act, v = CLAUDE_VERBO.get(b.get("name"), ("system", "usa un conector") if str(b.get("name")).startswith("mcp__") else ("think", "trabaja"))
@@ -436,13 +436,20 @@ def claude_mac(root=os.path.join(HOME, ".claude", "projects"), ahora=None):
                 res = [b.get("tool_use_id") for b in c if b.get("type") == "tool_result"]
                 for i in res: pend.pop(i, None)
                 fin = any(str(b.get("text") or "").startswith("[Request interrupted") for b in c)
-                if fin or not res: pend, ult = {}, ("think", "piensa")
+                if fin or not res: pend, ult = {}, ("think", "piensa"); inicio = j.get("timestamp") or inicio
         if fin is None or fin or ahora - m > (1800 if pend else 300): continue
         carpeta = os.path.basename(cwd.rstrip("/")); titulo = re.sub(r"\s+", " ", titulo).strip()[:56]
-        return {"id": "mac-trabajo-claude-code", "kind": "agent", "name": "Claude Code · Mac", "brand": "claude", "state": "run", "action": ult[0],
+        clave = re.sub(r"[^0-9A-Za-z]", "", os.path.basename(fp).replace(".jsonl", ""))[:8]   # 5.30.0: una ficha por sesión. El identificador sale siempre de su archivo: si dependiera de cuál escribió la última, se cruzarían y Faro las daría por terminadas
+        out.append({"id": "mac-trabajo-claude-code-" + clave, "kind": "agent", "name": "Claude Code · Mac", "_de": carpeta[:24] or clave,
+                **({"desde": inicio} if isinstance(inicio, str) else {}), **({"engine": motor} if motor else {}), "brand": "claude", "state": "run", "action": ult[0],
                 "project": proyecto_de(carpeta + " " + titulo), "ttl": 60,
-                "task": " · ".join(x for x in (ult[1][:1].upper() + ult[1][1:], ("en " + carpeta) if carpeta else "", ("«%s»" % titulo) if titulo else "") if x)[:160]}
-    return None
+                "task": " · ".join(x for x in (ult[1][:1].upper() + ult[1][1:], ("en " + carpeta) if carpeta else "", ("«%s»" % titulo) if titulo else "") if x)[:160]})
+    for f in out:
+        de = f.pop("_de")
+        if len(out) > 1: f["name"] += " · " + de
+    return out
+
+def claude_mac(root=os.path.join(HOME, ".claude", "projects"), ahora=None): return (claude_mac_todas(root, ahora) or [None])[0]
 
 def hermes_mac(db=os.path.join(HOME, ".hermes", "state.db"), ahora=None):
     """Hermes también piensa fuera: trabaja si tiene un turno en curso o una sesión sin cerrar con actividad en los últimos 2 min."""
@@ -506,10 +513,14 @@ def trabajo_mac(gpu_maquina=None):
         fichas[clave] = {"id": "mac-trabajo-%s" % re.sub(r"\W+", "-", clave.lower()), "kind": "agent",
                          "name": ("%s · Mac" % agente) if agente else "Mac · proceso sin agente", "brand": marca or "",
                          "state": "run", "action": "system", "project": proyecto_de(P[pid]["cmd"] + " " + tarea), "task": tarea[:160], "ttl": 60}
-    for clave, mira in (("Claude Code", claude_mac), ("Hermes", hermes_mac)):   # lo que dice su registro manda sobre lo que se deduce de la CPU
+    for clave, mira in (("Hermes", hermes_mac),):   # lo que dice su registro manda sobre lo que se deduce de la CPU
         try: f = mira()
         except Exception as e: print(clave + ":", e, flush=True); f = None
         if f: fichas[clave] = f
+    try:
+        cs = claude_mac_todas()
+        if cs: fichas.pop("Claude Code", None); fichas.update({f["id"]: f for f in cs})
+    except Exception as e: print("Claude Code:", e, flush=True)
     return list(fichas.values())
 
 # ───────── La reserva de Faro (2026.12.24, pedido por Nawe: «puede el Mac soportar Faro mientras, a modo emergencia») ─────────
