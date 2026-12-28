@@ -2991,5 +2991,20 @@
    "text": "Personaje puesto",
    "at": "2026-12-27T12:25:38+00:00"
   }
+ },
+ {
+  "id": "claude-faro-deteccion",
+  "kind": "agent",
+  "cloud": true,
+  "name": "Claude · Faro · detección",
+  "state": "run",
+  "task": "Que Faro detecte la actividad solo",
+  "project": "Faro",
+  "action": "code",
+  "expect": 2700,
+  "brand": "claude",
+  "ttl": 3600,
+  "src_at": "2026-12-28T14:22:31+00:00",
+  "at": "2026-12-28T14:22:31+00:00"
  }
 ]
