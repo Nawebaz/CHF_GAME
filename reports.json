@@ -2477,19 +2477,19 @@
   "kind": "agent",
   "cloud": true,
   "name": "Claude · Máquina GTA",
-  "state": "run",
+  "state": "ok",
   "task": "Programar un vídeo ya aprobado",
   "project": "gta",
   "action": "write",
-  "pct": 50.0,
+  "pct": 100.0,
   "brand": "claude",
   "ttl": 3600,
-  "src_at": "2026-12-28T14:04:59+00:00",
-  "at": "2026-12-28T14:04:59+00:00",
+  "src_at": "2026-12-28T14:06:03+00:00",
+  "at": "2026-12-28T14:06:03+00:00",
   "say": {
    "to": "Nawe",
-   "text": "Preparo la programación de un vídeo aprobado",
-   "at": "2026-12-28T14:04:59+00:00"
+   "text": "Vídeo aprobado, ya programado",
+   "at": "2026-12-28T14:06:03+00:00"
   }
  },
  {
