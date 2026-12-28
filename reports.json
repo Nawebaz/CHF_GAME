@@ -1807,17 +1807,17 @@
   "cloud": true,
   "name": "Claude · Radar GTA VI",
   "state": "bad",
-  "task": "Sin el Mac no puedo seguir: radar de GTA VI de hoy sin hacer",
+  "task": "El radar de GTA VI de hoy no llegó a arrancar",
   "project": "gta",
   "brand": "claude",
   "ttl": 3600,
   "expert": "Investigación y fuentes",
-  "src_at": "2026-12-24T08:26:10+01:00",
-  "at": "2026-12-24T08:26:10+01:00",
+  "src_at": "2026-12-28T08:26:05+01:00",
+  "at": "2026-12-28T08:26:05+01:00",
   "say": {
    "to": "Nawe",
-   "text": "Sin el Mac no puedo seguir. Enciéndelo y abre Claude, o dime que lo haga sin bóveda",
-   "at": "2026-12-24T08:26:10+01:00"
+   "text": "El radar de hoy no arrancó; causa sin confirmar",
+   "at": "2026-12-28T08:26:05+01:00"
   },
   "action": "web",
   "pct": 100.0,
