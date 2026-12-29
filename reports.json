@@ -3050,5 +3050,23 @@
   "src_at": "2026-12-28T17:20:13+00:00",
   "at": "2026-12-28T17:20:13+00:00",
   "pct": 100.0
+ },
+ {
+  "id": "nube-6P9fDuGX",
+  "kind": "agent",
+  "cloud": true,
+  "desde": "2026-12-29T05:07:58+00:00",
+  "hilo": "6P9fDuGX",
+  "auto": true,
+  "name": "Claude · hilo 6P9f",
+  "state": "run",
+  "task": "Ejecuta órdenes",
+  "action": "system",
+  "expect": 1800,
+  "brand": "claude",
+  "ttl": 3600,
+  "engine": "Opus",
+  "src_at": "2026-12-29T05:08:46+00:00",
+  "at": "2026-12-29T05:08:46+00:00"
  }
 ]
