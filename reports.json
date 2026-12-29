@@ -2396,17 +2396,18 @@
   "kind": "agent",
   "cloud": true,
   "name": "Claude · Auditoria sistema · modelos",
-  "state": "run",
-  "task": "Comparación de modelos a medias, pendiente de la próxima noche",
+  "state": "ok",
+  "task": "Tres noches revisadas: comparación de modelos sin resultado",
   "project": "Auditoria sistema",
   "action": "think",
   "expect": 90000,
   "brand": "claude",
   "ttl": 3600,
-  "src_at": "2026-12-28T07:31:19+00:00",
-  "at": "2026-12-28T07:31:19+00:00",
+  "src_at": "2026-12-29T07:31:05+00:00",
+  "at": "2026-12-29T07:31:05+00:00",
   "stale": true,
-  "stale_at": "2026-12-25T06:06:53+00:00"
+  "stale_at": "2026-12-25T06:06:53+00:00",
+  "pct": 100.0
  },
  {
   "id": "claude-mimo-brazo",
