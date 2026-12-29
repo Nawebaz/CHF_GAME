@@ -2446,16 +2446,17 @@
   "kind": "agent",
   "cloud": true,
   "name": "Claude · Mimo · mecanica",
-  "state": "ok",
-  "task": "Fecha de siembra en el control de raices",
+  "state": "run",
+  "task": "Segunda revision externa del diseno",
   "project": "Mimo",
-  "action": "code",
+  "action": "think",
   "expect": 1800,
   "brand": "claude",
   "ttl": 3600,
-  "src_at": "2026-12-23T16:39:52+00:00",
-  "at": "2026-12-23T16:39:52+00:00",
-  "pct": 100.0
+  "src_at": "2026-12-29T12:18:02+00:00",
+  "at": "2026-12-29T12:18:02+00:00",
+  "desde": "2026-12-29T12:18:02+00:00",
+  "hilo": "mhwkLVJu"
  },
  {
   "id": "claude-mimo-cabeza-programa",
