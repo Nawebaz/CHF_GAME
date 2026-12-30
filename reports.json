@@ -2483,21 +2483,21 @@
   "kind": "agent",
   "cloud": true,
   "name": "Claude · Máquina GTA",
-  "state": "ok",
-  "task": "Secreto diario de GTA VI, en borrador",
+  "state": "run",
+  "task": "Programar el secreto aprobado",
   "project": "gta",
   "action": "write",
-  "pct": 100.0,
+  "pct": 50.0,
   "brand": "claude",
   "ttl": 3600,
-  "src_at": "2026-12-30T06:11:23+00:00",
-  "at": "2026-12-30T06:11:23+00:00",
+  "src_at": "2026-12-30T16:35:51+00:00",
+  "at": "2026-12-30T16:35:51+00:00",
   "say": {
    "to": "Nawe",
-   "text": "Borrador de hoy listo y revisado por un juez aparte; sin publicar",
-   "at": "2026-12-30T06:11:23+00:00"
+   "text": "Preparo la publicación del secreto que ya tiene el visto bueno",
+   "at": "2026-12-30T16:35:51+00:00"
   },
-  "desde": "2026-12-30T05:08:29+00:00",
+  "desde": "2026-12-30T16:35:51+00:00",
   "hilo": "cBu8hEbq"
  },
  {
