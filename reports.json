@@ -2814,15 +2814,15 @@
   "cloud": true,
   "name": "Claude · 3D printer · lector",
   "state": "run",
-  "task": "Buscando piezas para un montaje",
+  "task": "Lista de piezas preparada",
   "project": "3D printer",
-  "action": "think",
-  "pct": 20.0,
+  "action": "write",
+  "pct": 60.0,
   "expect": 1800,
   "brand": "claude",
   "ttl": 3600,
-  "src_at": "2026-12-30T15:42:05+00:00",
-  "at": "2026-12-30T15:42:05+00:00",
+  "src_at": "2026-12-30T15:45:23+00:00",
+  "at": "2026-12-30T15:45:23+00:00",
   "say": {
    "to": "Nawe",
    "text": "Manual de montaje listo",
@@ -2832,7 +2832,9 @@
    "name": "Manual de montaje"
   },
   "stale": true,
-  "stale_at": "2026-12-27T05:08:40+00:00"
+  "stale_at": "2026-12-27T05:08:40+00:00",
+  "desde": "2026-12-30T15:45:23+00:00",
+  "hilo": "BA353jgE"
  },
  {
   "id": "claude-3dprinter-kit",
