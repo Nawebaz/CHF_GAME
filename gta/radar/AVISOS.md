@@ -1,2 +1,3 @@
+- 2026-12-31 · El radar no llegó a arrancar; causa sin confirmar.
 - 2026-12-28 · El radar no llegó a arrancar; causa sin confirmar.
 - 2026-12-24 · Sin el Mac no puedo seguir: radar sin hacer. Decide Nawe.
