@@ -3094,5 +3094,23 @@
   "engine": "Opus",
   "src_at": "2026-12-30T05:09:13+00:00",
   "at": "2026-12-30T05:09:13+00:00"
+ },
+ {
+  "id": "nube-nPid6DLk",
+  "kind": "agent",
+  "cloud": true,
+  "desde": "2026-12-31T05:08:03+00:00",
+  "hilo": "nPid6DLk",
+  "auto": true,
+  "name": "Claude · hilo nPid",
+  "state": "run",
+  "task": "Ejecuta órdenes",
+  "action": "system",
+  "expect": 1800,
+  "brand": "claude",
+  "ttl": 3600,
+  "engine": "Opus",
+  "src_at": "2026-12-31T05:08:51+00:00",
+  "at": "2026-12-31T05:08:51+00:00"
  }
 ]
