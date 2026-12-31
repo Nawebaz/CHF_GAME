@@ -2399,18 +2399,18 @@
   "cloud": true,
   "name": "Claude · Auditoria sistema · modelos",
   "state": "run",
-  "task": "Orden de notas mejorado, pendiente de la primera pasada",
+  "task": "Primera pasada comprobada, corrigiendo un hueco",
   "project": "Auditoria sistema",
   "action": "code",
-  "expect": 50000,
+  "expect": 7200,
   "brand": "claude",
   "ttl": 3600,
-  "src_at": "2026-12-30T19:41:32+00:00",
-  "at": "2026-12-30T19:41:32+00:00",
+  "src_at": "2026-12-31T07:17:12+00:00",
+  "at": "2026-12-31T07:17:12+00:00",
   "stale": true,
   "stale_at": "2026-12-25T06:06:53+00:00",
   "hilo": "viokeSfD",
-  "desde": "2026-12-30T19:34:33+00:00"
+  "desde": "2026-12-31T07:17:12+00:00"
  },
  {
   "id": "claude-mimo-brazo",
