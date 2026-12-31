@@ -2483,22 +2483,22 @@
   "kind": "agent",
   "cloud": true,
   "name": "Claude · Máquina GTA",
-  "state": "ok",
-  "task": "Secreto diario de GTA VI",
+  "state": "run",
+  "task": "Secreto diario de GTA VI, en borrador",
   "project": "gta",
   "action": "write",
-  "pct": 100.0,
+  "pct": 5.0,
   "brand": "claude",
   "ttl": 3600,
-  "src_at": "2026-12-30T16:37:28+00:00",
-  "at": "2026-12-30T16:37:28+00:00",
+  "src_at": "2026-12-31T05:08:44+00:00",
+  "at": "2026-12-31T05:08:44+00:00",
   "say": {
    "to": "Nawe",
-   "text": "Secreto aprobado y programado",
-   "at": "2026-12-30T16:37:28+00:00"
+   "text": "Empiezo por revisar lo que quedó pendiente de ayer.",
+   "at": "2026-12-31T05:08:44+00:00"
   },
-  "desde": "2026-12-30T16:35:51+00:00",
-  "hilo": "cBu8hEbq"
+  "desde": "2026-12-31T05:08:44+00:00",
+  "hilo": "nPid6DLk"
  },
  {
   "id": "claude-mimo-video-cabeza",
