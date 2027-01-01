@@ -2484,22 +2484,22 @@
   "kind": "agent",
   "cloud": true,
   "name": "Claude · Máquina GTA",
-  "state": "ok",
+  "state": "run",
   "task": "Secreto diario de GTA VI, en borrador",
   "project": "gta",
   "action": "write",
-  "pct": 100.0,
+  "pct": 5.0,
   "brand": "claude",
   "ttl": 3600,
-  "src_at": "2026-12-31T05:53:34+00:00",
-  "at": "2026-12-31T05:53:34+00:00",
+  "src_at": "2027-01-01T05:08:28+00:00",
+  "at": "2027-01-01T05:08:28+00:00",
   "say": {
    "to": "Nawe",
-   "text": "Guion y dibujo listos; la voz queda en cola hasta que haya gráfica libre.",
-   "at": "2026-12-31T05:53:34+00:00"
+   "text": "Compruebo la conexión con el PC antes de empezar",
+   "at": "2027-01-01T05:08:28+00:00"
   },
-  "desde": "2026-12-31T05:08:44+00:00",
-  "hilo": "nPid6DLk"
+  "desde": "2027-01-01T05:08:28+00:00",
+  "hilo": "YKiQyAuY"
  },
  {
   "id": "claude-mimo-video-cabeza",
