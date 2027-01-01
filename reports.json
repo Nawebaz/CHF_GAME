@@ -3115,5 +3115,23 @@
   "engine": "Opus",
   "src_at": "2026-12-31T05:09:11+00:00",
   "at": "2026-12-31T05:09:11+00:00"
+ },
+ {
+  "id": "nube-YKiQyAuY",
+  "kind": "agent",
+  "cloud": true,
+  "desde": "2027-01-01T05:07:54+00:00",
+  "hilo": "YKiQyAuY",
+  "auto": true,
+  "name": "Claude · hilo YKiQ",
+  "state": "run",
+  "task": "Ejecuta órdenes",
+  "action": "system",
+  "expect": 1800,
+  "brand": "claude",
+  "ttl": 3600,
+  "engine": "Opus",
+  "src_at": "2027-01-01T05:14:28+00:00",
+  "at": "2027-01-01T05:14:28+00:00"
  }
 ]
