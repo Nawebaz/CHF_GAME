@@ -3138,7 +3138,7 @@
   "id": "nube-c9QrdhRG",
   "kind": "agent",
   "cloud": true,
-  "desde": "2027-01-01T07:19:18+00:00",
+  "desde": "2027-01-01T07:20:38+00:00",
   "hilo": "c9QrdhRG",
   "auto": true,
   "name": "Claude · hilo c9Qr",
@@ -3148,7 +3148,8 @@
   "expect": 1800,
   "brand": "claude",
   "ttl": 3600,
-  "src_at": "2027-01-01T07:20:30+00:00",
-  "at": "2027-01-01T07:20:30+00:00"
+  "src_at": "2027-01-01T07:35:33+00:00",
+  "at": "2027-01-01T07:35:33+00:00",
+  "engine": "Opus"
  }
 ]
