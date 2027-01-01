@@ -114,7 +114,7 @@ def maquina():
             "top": [{"name": n[:28], "cpu": round(c / ncpu, 1)} for c, _, n in top if c > 1],
             "fans": ventiladores(), "fan_diag": _FAN.get("diag")}
 
-VIGIA_V = "2026.12.28b"
+VIGIA_V = "2027.01.01"
 TEMP_PY = r"""
 import ctypes, ctypes.util, sys
 def lib(n):
@@ -196,11 +196,11 @@ IO.IOServiceClose(conn.value)
 sys.stderr.write('smc FNum=%s leidos=%d' % (n, len(fans)))
 print(json.dumps(fans))
 """
+REPOSO = 300   # s. 2027.01.01: antes, tres fallos seguidos (un rato con el Mac a tope) dejaban el Mac sin grados ni rpm hasta reiniciar el vigía
 _FAN = {"fallos": 0, "v": None, "t": 0.0, "diag": None}
 def ventiladores():
-    """[{name, rpm, min, max}] de los ventiladores del Mac (el SMC), o None; tras tres fallos seguidos deja de intentarlo."""
-    if _FAN["fallos"] >= 3: return None
-    if time.time() - _FAN["t"] < 9: return _FAN["v"]
+    """[{name, rpm, min, max}] de los ventiladores del Mac (el SMC), o None; tras tres fallos seguidos descansa y lo reintenta (REPOSO)."""
+    if time.time() - _FAN["t"] < (REPOSO if _FAN["fallos"] >= 3 else 9): return _FAN["v"]
     _FAN["t"] = time.time()
     try:
         r = subprocess.run([sys.executable, "-c", FAN_PY], capture_output=True, text=True, timeout=5)
@@ -242,9 +242,8 @@ def resumen(pares, ancho=170):
 
 def temperatura():
     """Lo más caliente del chip (Apple Silicon), sin sudo: sensores HID del sistema. Va en un proceso aparte para que,
-    si en algún macOS falla, no se lleve por delante al vigía; tras tres fallos seguidos deja de intentarlo."""
-    if _TEMP["fallos"] >= 3: return None
-    if time.time() - _TEMP["t"] < 9: return _TEMP["v"]
+    si en algún macOS falla, no se lleve por delante al vigía; tras tres fallos seguidos descansa y lo reintenta (REPOSO)."""
+    if time.time() - _TEMP["t"] < (REPOSO if _TEMP["fallos"] >= 3 else 9): return _TEMP["v"]
     _TEMP["t"] = time.time()
     try:
         r = subprocess.run([sys.executable, "-c", TEMP_PY], capture_output=True, text=True, timeout=5); out = r.stdout.strip()
@@ -769,18 +768,18 @@ async function lee(){try{const r=await fetch("/api/reserva",{cache:"no-store",si
 lee()</script></body></html>
 """
 
-_MAC = {"activas": {}, "t": 0}
+_MAC = {"activas": {}, "enviada": {}}
 def informar_mac(gpu_maquina):
     fichas = {f["id"]: f for f in trabajo_mac(gpu_maquina)}
     RES["fichas"], RES["fichas_at"] = list(fichas.values()), time.time()
     if alarma(): return
     for fid, f in fichas.items():
         prev = _MAC["activas"].get(fid)
-        if not prev or prev["task"] != f["task"] or time.time() - _MAC["t"] > 30: enviar(f)
+        # 2027.01.01: la hora es de cada ficha y solo cuenta si se envió. Con una hora común que se renovaba en cada vuelta, una tarea larga con el mismo texto no se repetía y Faro la daba por perdida al minuto.
+        if not prev or prev["task"] != f["task"] or time.time() - _MAC["enviada"].get(fid, 0) > 30: enviar(f); _MAC["enviada"][fid] = time.time()
     for fid, prev in list(_MAC["activas"].items()):
-        if fid not in fichas: enviar({**prev, "state": "ok", "task": "terminó · " + prev["task"][:100], "ttl": 120}); _MAC["activas"].pop(fid)
+        if fid not in fichas: enviar({**prev, "state": "ok", "task": "terminó · " + prev["task"][:100], "ttl": 120}); _MAC["activas"].pop(fid); _MAC["enviada"].pop(fid, None)
     _MAC["activas"].update(fichas)
-    if fichas: _MAC["t"] = time.time()
 
 def bucle():
     ultimo, t_codex, t_upd, t_mac = None, 0, time.time(), 0
