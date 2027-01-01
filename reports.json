@@ -2399,7 +2399,7 @@
   "kind": "agent",
   "cloud": true,
   "name": "Claude · Auditoria sistema · modelos",
-  "state": "run",
+  "state": "bad",
   "task": "Primera pasada comprobada, corrigiendo un hueco",
   "project": "Auditoria sistema",
   "action": "code",
@@ -2409,7 +2409,7 @@
   "src_at": "2026-12-31T07:17:12+00:00",
   "at": "2026-12-31T07:17:12+00:00",
   "stale": true,
-  "stale_at": "2026-12-25T06:06:53+00:00",
+  "stale_at": "2027-01-01T07:20:30+00:00",
   "hilo": "viokeSfD",
   "desde": "2026-12-31T07:17:12+00:00"
  },
@@ -3133,5 +3133,22 @@
   "engine": "Opus",
   "src_at": "2027-01-01T05:14:59+00:00",
   "at": "2027-01-01T05:14:59+00:00"
+ },
+ {
+  "id": "nube-c9QrdhRG",
+  "kind": "agent",
+  "cloud": true,
+  "desde": "2027-01-01T07:19:18+00:00",
+  "hilo": "c9QrdhRG",
+  "auto": true,
+  "name": "Claude · hilo c9Qr",
+  "state": "run",
+  "task": "Ejecuta órdenes",
+  "action": "system",
+  "expect": 1800,
+  "brand": "claude",
+  "ttl": 3600,
+  "src_at": "2027-01-01T07:20:30+00:00",
+  "at": "2027-01-01T07:20:30+00:00"
  }
 ]
