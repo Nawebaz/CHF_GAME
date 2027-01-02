@@ -3169,5 +3169,23 @@
   "engine": "Opus",
   "src_at": "2027-01-02T03:46:09+00:00",
   "at": "2027-01-02T03:46:09+00:00"
+ },
+ {
+  "id": "nube-Np1u9F8V",
+  "kind": "agent",
+  "cloud": true,
+  "desde": "2027-01-02T05:07:55+00:00",
+  "hilo": "Np1u9F8V",
+  "auto": true,
+  "name": "Claude · hilo Np1u",
+  "state": "run",
+  "task": "Ejecuta órdenes",
+  "action": "system",
+  "expect": 1800,
+  "brand": "claude",
+  "ttl": 3600,
+  "engine": "Opus",
+  "src_at": "2027-01-02T05:08:45+00:00",
+  "at": "2027-01-02T05:08:45+00:00"
  }
 ]
