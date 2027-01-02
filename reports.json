@@ -3187,5 +3187,23 @@
   "engine": "Opus",
   "src_at": "2027-01-02T05:08:57+00:00",
   "at": "2027-01-02T05:08:57+00:00"
+ },
+ {
+  "id": "nube-34b86q7N",
+  "kind": "agent",
+  "cloud": true,
+  "desde": "2027-01-02T09:17:29+00:00",
+  "hilo": "34b86q7N",
+  "auto": true,
+  "name": "Claude · hilo 34b8",
+  "state": "run",
+  "task": "Piensa",
+  "action": "think",
+  "expect": 1800,
+  "brand": "claude",
+  "ttl": 3600,
+  "engine": "Opus",
+  "src_at": "2027-01-02T09:18:28+00:00",
+  "at": "2027-01-02T09:18:28+00:00"
  }
 ]
